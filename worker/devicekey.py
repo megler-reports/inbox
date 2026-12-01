@@ -1,4 +1,4 @@
-"""The report's device key: its signature over the canonical summary, its attestation, and who it is for rate limits
+"""The report's device key: its signature over the canonical report.json, its attestation, and who it is for rate limits
 and bans (protocol-v1.md, "Device keys")."""
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ def verify_signature(key, message: bytes, sig_b64: str) -> None:
                 sig = utils.encode_dss_signature(int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:], "big"))
             key.verify(sig, message, ec.ECDSA(hashes.SHA256()))
     except (InvalidSignature, ValueError):
-        raise Reject("signature", "the device key's signature over the summary does not verify")
+        raise Reject("signature", "the device key's signature over report.json does not verify")
 
 
 def evaluate(summary: dict, trust: tpm.Trust, at: Optional[dt.datetime] = None) -> KeyVerdict:

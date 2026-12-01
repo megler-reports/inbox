@@ -47,6 +47,9 @@ class Pipeline(unittest.TestCase):
         title, body, labels = self.mem.site[0]
         self.assertEqual(labels, ["report"])
         self.assertIn("com.example.notes", title)
+        stored = json.loads(self.mem.logs[f"{folder}/summary.json"])
+        self.assertNotIn("sig", stored)
+        self.assertEqual(stored["device_key"]["kind"], "hello-attested")
         block = body.split("```json\n")[1].split("\n```")[0]
         pub = json.loads(block)
         self.assertNotIn("sig", pub)
@@ -54,7 +57,10 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(pub["worker"]["verdict"], "accepted")
         self.assertEqual(body.count("```json"), 1)
         with zipfile.ZipFile(io.BytesIO(self.mem.logs[f"{folder}/report.zip"])) as z:
-            self.assertEqual(sorted(z.namelist()), ["manifest.json", "megler.log", "package.txt"])
+            self.assertEqual(sorted(z.namelist()), ["megler.log", "package.txt", "report.json"])
+        verdict = json.loads(self.mem.logs[f"{folder}/verdict.json"])
+        self.assertTrue(verdict["device_key"]["signed"])
+        self.assertEqual(verdict["header"], r.header)
         self.assertEqual(self.mem.messages, [f"Report {r.s['report_id']}", f"Report {r.s['report_id']} published"])
 
     def test_all_logs_quarantined(self):
@@ -100,15 +106,13 @@ class Pipeline(unittest.TestCase):
         self.assert_rejected(late.handle_issue(issue.number), "parts-missing")
 
     def test_ct_hash(self):
-        r = h.Report()
-        r.s["log"]["ct_sha256"] = "0" * 64
-        r.s["sig"] = h.sign(r.s, h.DEVICE)
+        r = h.Report(header_hook=lambda x: x["log"].update(ct_sha256="0" * 64))
         self.assert_rejected(self.run_report(r), "ct-hash")
 
     def test_signature(self):
         r = h.Report()
-        r.s["status"] = "works"
-        self.assert_rejected(self.run_report(r), "signature")
+        r.s["status"] = "works"  # after the signature
+        self.assert_rejected(self.run_report(r.seal()), "signature")
 
     def test_wrong_project_key(self):
         other = rsa.generate_private_key(public_exponent=65537, key_size=3072)
@@ -116,17 +120,28 @@ class Pipeline(unittest.TestCase):
         self.w.private_key = other
         self.assert_rejected(self.run_report(r), "decrypt")
 
-    def test_pt_size(self):
-        r = h.Report()
-        r.s["log"]["pt_size"] += 1
-        r.s["sig"] = h.sign(r.s, h.DEVICE)
-        self.assert_rejected(self.run_report(r), "envelope")
+    def test_header_mismatch(self):
+        r = h.Report(header_hook=lambda x: x["megler"].update(version="0.1.0.845"))
+        self.assert_rejected(self.run_report(r), "header-mismatch")
+
+    def test_report_json_schema(self):
+        r = h.Report(mutate=lambda s: s.update(status="amazing"), key="none")
+        self.assert_rejected(self.run_report(r), "schema")
 
     def test_manifest(self):
         files = h.sample_files()
-        r = h.Report(files=files)
-        bad = h.Report(zip_bytes=__import__("worker.archive", fromlist=["x"]).build(files, "f" * 32))
-        self.assert_rejected(self.run_report(bad), "manifest")
+        r = h.Report(files=files, key="none")
+        r.s["files"][0]["sha256"] = "0" * 64
+        self.assert_rejected(self.run_report(r.seal()), "manifest")
+
+    def test_public_body_is_routing_only(self):
+        r = h.Report(mutate=lambda s: s.update(comment="my name is kumquat"))
+        issue = r.post(self.mem)
+        body = self.mem.issues[issue.number].body
+        for private in ("kumquat", "com.example.notes", "Elite", "hello-attested", r.s["device_key"]["pub"][:16]):
+            self.assertNotIn(private, body)
+        self.assertEqual(self.w.handle_issue(issue.number).code, "accepted")
+        self.assertIn("kumquat", self.mem.site[0][1])  # published once verified
 
     def test_not_megler_log(self):
         r = h.Report(files=h.change_log(lambda t: t.replace("Megler for Windows 10 Mobile", "Totally Real Log")))
@@ -169,7 +184,7 @@ class Pipeline(unittest.TestCase):
     def test_bans(self):
         r = h.Report()
         from worker import devicekey
-        identity = devicekey.evaluate(r.s, h.TRUST, h.NOW).identity
+        identity = devicekey.evaluate(r.s, h.TRUST, h.NOW).identity  # r.s is report.json
         self.mem.logs[policy.BANS_PATH] = json.dumps({"identities": {identity: "spam"}}).encode()
         self.assert_rejected(self.run_report(r), "banned")
         self.mem.logs[policy.BANS_PATH] = json.dumps({"packages": {"com.example.notes": "not an app"}}).encode()

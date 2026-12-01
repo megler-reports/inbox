@@ -1,4 +1,5 @@
-"""The report issue's shape (protocol-v1.md): its title, its body (the summary) and its part comments."""
+"""The report issue's shape (protocol-v1.md): its title, its body (the public header), its part comments, and the
+report itself (report.json in the encrypted ZIP)."""
 
 from __future__ import annotations
 
@@ -29,9 +30,12 @@ STATUSES = ("works", "caveats", "partial", "broken", "external")
 GRAPHICS = ("ANGLE", "Mesa")
 KEY_KINDS = ("hello-attested", "tpm", "system-id", "none")
 
-TOP = {"v", "report_id", "kind", "created", "megler", "os", "device", "tier", "app", "graphics", "flags", "status",
-       "comment", "log", "device_key", "sig"}
-REQUIRED = TOP - {"graphics", "flags", "comment", "sig"}
+# The public header in the issue's body: what routes a report; nothing about the person, the phone or the apps.
+HEADER_KEYS = {"v", "report_id", "kind", "created", "megler", "log"}
+# The report itself: report.json inside the encrypted ZIP.
+REPORT_KEYS = {"v", "report_id", "kind", "created", "megler", "os", "device", "tier", "app", "graphics", "flags",
+               "status", "comment", "files", "device_key", "sig"}
+REPORT_REQUIRED = REPORT_KEYS - {"graphics", "flags", "comment", "sig"}
 
 
 def parse_title(title: str) -> str:
@@ -42,18 +46,19 @@ def parse_title(title: str) -> str:
 
 
 def parse_body(body: str) -> dict:
+    """The public header from the issue's body."""
     if body is None or len(body) > config.MAX_BODY_CHARS:
         raise Reject("body", "missing or too long")
     m = BODY.fullmatch(body.strip())
     if not m:
         raise Reject("body", "not one ```json block")
     try:
-        summary = canonical.loads_strict(m.group(1))
+        header = canonical.loads_strict(m.group(1))
     except (ValueError, RecursionError) as e:
         raise Reject("json", type(e).__name__)
-    if not isinstance(summary, dict):
+    if not isinstance(header, dict):
         raise Reject("json", "not an object")
-    return summary
+    return header
 
 
 def _text(value, field: str, max_len: int, *, empty: bool = False, null: bool = False) -> None:
@@ -89,28 +94,58 @@ def parse_created(created: str) -> dt.datetime:
     return dt.datetime.strptime(created, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
 
 
-def check_summary(s: dict, report_id: str, issue_created: Optional[dt.datetime] = None) -> None:
-    """The summary's shape, field by field. Raises Reject("schema" | "report-id" | "created" | ...)."""
-    extra = set(s) - TOP
-    missing = REQUIRED - set(s)
-    if extra or missing:
-        raise Reject("schema", f"keys extra {sorted(extra)} missing {sorted(missing)}")
+def _common(s: dict, what: str) -> None:
+    """v, report_id, kind and created: the shapes the header and the report share."""
     if s["v"] != config.PROTOCOL_VERSION or isinstance(s["v"], bool):
-        raise Reject("schema", "v")
-    if not isinstance(s["report_id"], str) or s["report_id"] != report_id:
-        raise Reject("report-id", "the summary's report_id is not the title's")
+        raise Reject("schema", f"{what}: v")
+    if not isinstance(s["report_id"], str) or not HEX32.fullmatch(s["report_id"]):
+        raise Reject("schema", f"{what}: report_id")
     if s["kind"] not in ("app", "all"):
-        raise Reject("schema", "kind")
+        raise Reject("schema", f"{what}: kind")
     if not isinstance(s["created"], str) or not CREATED.fullmatch(s["created"]):
-        raise Reject("schema", "created")
+        raise Reject("schema", f"{what}: created")
     try:
-        created = parse_created(s["created"])
+        parse_created(s["created"])
     except ValueError:
-        raise Reject("schema", "created")
+        raise Reject("schema", f"{what}: created")
+
+
+def check_header(h: dict, report_id: str, issue_created: Optional[dt.datetime] = None) -> None:
+    """The public header: exactly v, report_id, kind, created, megler {version, arch}, log {enc, parts, ct_sha256},
+    every value of a fixed shape, so that the public issue can hold no free text."""
+    if set(h) != HEADER_KEYS:
+        raise Reject("schema", f"header: keys extra {sorted(set(h) - HEADER_KEYS)} missing {sorted(HEADER_KEYS - set(h))}")
+    _common(h, "header")
+    if h["report_id"] != report_id:
+        raise Reject("report-id", "the header's report_id is not the title's")
+    created = parse_created(h["created"])
     if issue_created is not None:
         if created > issue_created + dt.timedelta(seconds=config.CREATED_FUTURE_S) or \
                 created < issue_created - dt.timedelta(seconds=config.CREATED_PAST_S):
             raise Reject("created", "too far from the issue's time")
+    m = _obj(h["megler"], "header.megler", {"version", "arch"}, {"version", "arch"})
+    if not isinstance(m["version"], str) or not VERSION.fullmatch(m["version"]):
+        raise Reject("schema", "header.megler.version")
+    if m["arch"] not in ARCHES:
+        raise Reject("schema", "header.megler.arch")
+    lg = _obj(h["log"], "header.log", {"enc", "parts", "ct_sha256"}, {"enc", "parts", "ct_sha256"})
+    if lg["enc"] != config.ENC:
+        raise Reject("schema", "header.log.enc")
+    _int(lg["parts"], "header.log.parts", 1, config.MAX_PARTS)
+    if not isinstance(lg["ct_sha256"], str) or not HEX64.fullmatch(lg["ct_sha256"]):
+        raise Reject("schema", "header.log.ct_sha256")
+
+
+def check_report(s: dict, header: dict) -> None:
+    """report.json, member by member, and equal to the header in the members they share. Raises
+    Reject("schema" | "header-mismatch"). (Its files list is held against the ZIP by archive.read.)"""
+    if not isinstance(s, dict):
+        raise Reject("schema", "report.json is not an object")
+    extra = set(s) - REPORT_KEYS
+    missing = REPORT_REQUIRED - set(s)
+    if extra or missing:
+        raise Reject("schema", f"report: keys extra {sorted(extra)} missing {sorted(missing)}")
+    _common(s, "report")
 
     m = _obj(s["megler"], "megler", {"version", "arch", "build"}, {"version", "arch"})
     if not isinstance(m["version"], str) or not VERSION.fullmatch(m["version"]):
@@ -119,6 +154,10 @@ def check_summary(s: dict, report_id: str, issue_created: Optional[dt.datetime] 
         raise Reject("schema", "megler.arch")
     if "build" in m and (not isinstance(m["build"], str) or not BUILD.fullmatch(m["build"])):
         raise Reject("schema", "megler.build")
+    if (s["report_id"], s["kind"], s["created"], m["version"], m["arch"]) != \
+            (header["report_id"], header["kind"], header["created"], header["megler"]["version"],
+             header["megler"]["arch"]):
+        raise Reject("header-mismatch", "report.json is not what the public header says")
 
     o = _obj(s["os"], "os", {"name", "version", "arch"}, {"name", "version", "arch"})
     _text(o["name"], "os.name", 40)
@@ -165,13 +204,13 @@ def check_summary(s: dict, report_id: str, issue_created: Optional[dt.datetime] 
     if s.get("comment") is not None:
         _text(s["comment"], "comment", config.COMMENT_MAX, empty=True)
 
-    lg = _obj(s["log"], "log", {"enc", "parts", "ct_sha256", "pt_size"}, {"enc", "parts", "ct_sha256", "pt_size"})
-    if lg["enc"] != config.ENC:
-        raise Reject("schema", "log.enc")
-    _int(lg["parts"], "log.parts", 1, config.MAX_PARTS)
-    if not isinstance(lg["ct_sha256"], str) or not HEX64.fullmatch(lg["ct_sha256"]):
-        raise Reject("schema", "log.ct_sha256")
-    _int(lg["pt_size"], "log.pt_size", 22, config.MAX_PLAINTEXT)
+    if not isinstance(s["files"], list) or not s["files"]:
+        raise Reject("schema", "files")
+    for e in s["files"]:
+        if not isinstance(e, dict) or set(e) != {"name", "size", "sha256"} or not isinstance(e["name"], str) or \
+                not isinstance(e["sha256"], str) or not HEX64.fullmatch(e["sha256"]):
+            raise Reject("schema", "files[]")
+        _int(e["size"], "files[].size", 0, config.MAX_FILE)
 
     k = _obj(s["device_key"], "device_key", {"kind", "pub", "attestation", "id_hash"}, {"kind"})
     if k["kind"] not in KEY_KINDS:
@@ -202,6 +241,13 @@ def check_summary(s: dict, report_id: str, issue_created: Optional[dt.datetime] 
         canonical.dumps(s)
     except ValueError as e:
         raise Reject("schema", str(e))
+
+
+def header_of(report: dict, ct_sha256: str, parts: int) -> dict:
+    """The public header for a report (what Megler posts as the issue's body)."""
+    return {"v": report["v"], "report_id": report["report_id"], "kind": report["kind"], "created": report["created"],
+            "megler": {"version": report["megler"]["version"], "arch": report["megler"]["arch"]},
+            "log": {"enc": config.ENC, "parts": parts, "ct_sha256": ct_sha256}}
 
 
 # --- the parts ---
@@ -255,6 +301,6 @@ def split_blob(blob: bytes) -> List[str]:
     return [f"part {i}/{n}\n" + base64.b64encode(s).decode("ascii") for i, s in enumerate(slices, 1)]
 
 
-def issue_body(summary: dict) -> str:
-    """The issue's body for a summary (what Megler posts): the canonical JSON in one ```json block."""
-    return "```json\n" + canonical.dumps(summary).decode("utf-8") + "\n```"
+def issue_body(header: dict) -> str:
+    """The issue's body for a header (what Megler posts): the canonical JSON in one ```json block."""
+    return "```json\n" + canonical.dumps(header).decode("utf-8") + "\n```"

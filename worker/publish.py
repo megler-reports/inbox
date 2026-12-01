@@ -1,5 +1,7 @@
-"""The issue the owner reads in megler-reports.github.io: the summary (no log), the verdicts, a link to the log in the
-private logs repo, and one ```json block the site's approve tool reads (schemas/report-summary.schema.json there).
+"""The issue the owner reads in megler-reports.github.io: the verified report (no log), the verdicts, a link to the log
+in the private logs repo, and one ```json block the site's approve tool reads (schemas/report-summary.schema.json
+there). This is the first place anything about the phone, the app or the comment becomes public, and only once the
+worker has checked it against the log.
 
 Everything the sender wrote is shown as code (`...` or a ```text block), so it can mention no one, link nothing and
 show no picture; the comment is withheld while a report is quarantined."""
@@ -24,10 +26,12 @@ def _json_block(doc: dict) -> str:
     return "```json\n" + text.replace("`", "\\u0060") + "\n```"
 
 
-def public_summary(summary: dict, unverified: set, quarantined: bool) -> dict:
-    """The summary as the site may keep it: no signature, no key material, unverified strings and (in quarantine)
-    the comment taken out."""
-    out = {k: v for k, v in summary.items() if k not in ("sig", "device_key")}
+def public_summary(summary: dict, header: dict, unverified: set, quarantined: bool) -> dict:
+    """The verified report as the site may keep it: no signature, no key material, no files list, unverified strings
+    and (in quarantine) the comment taken out; the public header's log (enc, parts, ct_sha256) added."""
+    out = {k: v for k, v in summary.items() if k not in ("sig", "device_key", "files")}
+    if header.get("log"):
+        out["log"] = dict(header["log"])
     out["device_key"] = {"kind": summary["device_key"]["kind"]}
     out["device"] = dict(summary["device"])
     for f in ("device.gpu", "device.soc"):
@@ -51,7 +55,7 @@ def title(summary: dict) -> str:
     return t.replace("@", "(at)")[:250]
 
 
-def body(summary: dict, verdict: dict, log_path: str, files: int, size: int, unverified: set) -> str:
+def body(summary: dict, header: dict, verdict: dict, log_path: str, files: int, size: int, unverified: set) -> str:
     quarantined = verdict["verdict"] == "quarantined"
     s, d, m, o = summary, summary["device"], summary["megler"], summary["os"]
     if s["kind"] == "app":
@@ -98,7 +102,7 @@ def body(summary: dict, verdict: dict, log_path: str, files: int, size: int, unv
         lines += ["The sender's comment:", "", "```text", comment.replace("`", "'"), "```"]
     else:
         lines.append("No comment.")
-    pub = public_summary(s, unverified, quarantined)
+    pub = public_summary(s, header, unverified, quarantined)
     pub["worker"] = {"verdict": verdict["verdict"], "quarantine": verdict["quarantine"], "notes": verdict["notes"],
                      "attested": key["attested"], "log": log_path, "run": verdict.get("run")}
     lines += ["", _json_block(pub)]

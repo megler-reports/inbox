@@ -30,24 +30,24 @@ FIX = os.path.join(ROOT, "shared", "fixtures")
 
 
 def build(public_key, now: dt.datetime):
-    """(title, body, parts, summary) of a test report encrypted to public_key."""
+    """(title, body, parts, report) of a test report encrypted to public_key."""
     report_id = secrets.token_hex(16)
     files = []
     for name in ("megler.log", "package.txt"):
         with open(os.path.join(FIX, "sample-log", name), "rb") as f:
             files.append((name, f.read()))
-    plaintext = archive.build(files, report_id)
+    with open(os.path.join(FIX, "report-app", "report.json"), encoding="utf-8") as f:
+        r = json.load(f)
+    r.pop("sig", None)
+    r.update(report_id=report_id, created=now.strftime("%Y-%m-%dT%H:%M:%SZ"), device_key={"kind": "none"},
+             comment="A test report sent by tools/send-test-report.py.", files=archive.files_list(files))
+    plaintext = archive.build(files, r)
     blob = envelope.encrypt(plaintext, public_key)
     parts = summ.split_blob(blob)
-    with open(os.path.join(FIX, "report-app", "summary.json"), encoding="utf-8") as f:
-        s = json.load(f)
-    s.pop("sig", None)
-    s.update(report_id=report_id, created=now.strftime("%Y-%m-%dT%H:%M:%SZ"), device_key={"kind": "none"},
-             comment="A test report sent by tools/send-test-report.py.",
-             log={"enc": config.ENC, "parts": len(parts), "ct_sha256": hashlib.sha256(blob).hexdigest(),
-                  "pt_size": len(plaintext)})
-    summ.check_summary(s, report_id, now)
-    return f"report v1 {report_id}", summ.issue_body(s), parts, s
+    header = summ.header_of(r, hashlib.sha256(blob).hexdigest(), len(parts))
+    summ.check_header(header, report_id, now)
+    summ.check_report(r, header)
+    return f"report v1 {report_id}", summ.issue_body(header), parts, r
 
 
 def post(token: str, path: str, body: dict) -> dict:
@@ -67,8 +67,8 @@ def main() -> int:
     args = ap.parse_args()
     with open(args.public_key, "rb") as f:
         key = envelope.load_public_key(f.read())
-    title, body, parts, s = build(key, dt.datetime.now(dt.timezone.utc).replace(microsecond=0))
-    print(f"{title}: {len(parts)} part(s), {s['log']['pt_size']} bytes of ZIP")
+    title, body, parts, _ = build(key, dt.datetime.now(dt.timezone.utc).replace(microsecond=0))
+    print(f"{title}: {len(parts)} part(s)")
     if args.dry_run:
         return 0
     token = open(args.token_file, encoding="utf-8").read().strip() if args.token_file else os.environ.get("MEGLER_REPORT_TOKEN", "")

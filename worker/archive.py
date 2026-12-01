@@ -1,28 +1,30 @@
-"""The plaintext: a ZIP of the scrubbed log files and manifest.json (protocol-v1.md, "The ZIP")."""
+"""The plaintext: a ZIP of the scrubbed log files and report.json, the report itself, whose `files` lists them
+(protocol-v1.md, "The ZIP")."""
 
 from __future__ import annotations
 
 import hashlib
 import io
-import json
 import re
 import zipfile
-from typing import Dict, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from . import canonical, config
 from .errors import Reject
 
-MANIFEST = "manifest.json"
+REPORT = "report.json"
 NAME = re.compile(r"(?:[A-Za-z0-9][A-Za-z0-9._-]{0,99}/)?[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(?:log|txt)")
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
+MAX_REPORT_JSON = 256 * 1024
 
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def read(plaintext: bytes, kind: str, report_id: str) -> Dict[str, bytes]:
-    """The files of the ZIP (manifest.json checked and left out). Raises Reject("zip" | "manifest")."""
+def read(plaintext: bytes, kind: str) -> Tuple[Dict[str, bytes], dict]:
+    """(the log files, report.json parsed): every file listed in report.json's files with its size and SHA-256, and
+    nothing else in the ZIP. Raises Reject("zip" | "report-json" | "manifest")."""
     try:
         z = zipfile.ZipFile(io.BytesIO(plaintext))
     except (zipfile.BadZipFile, ValueError, OSError) as e:
@@ -38,16 +40,16 @@ def read(plaintext: bytes, kind: str, report_id: str) -> Dict[str, bytes]:
         if sum(i.file_size for i in infos) > config.MAX_TOTAL:
             raise Reject("zip", "too big unpacked")
         files: Dict[str, bytes] = {}
-        manifest_raw: Optional[bytes] = None
+        report_raw: Optional[bytes] = None
         for info in infos:
             if info.flag_bits & 0x1:
                 raise Reject("zip", "an encrypted entry")
             if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
                 raise Reject("zip", "a compression method other than stored or deflate")
-            if info.file_size > config.MAX_FILE:
+            if info.file_size > (MAX_REPORT_JSON if info.filename == REPORT else config.MAX_FILE):
                 raise Reject("zip", "a file too big")
             name = info.filename
-            if name != MANIFEST:
+            if name != REPORT:
                 if not NAME.fullmatch(name) or ".." in name:
                     raise Reject("zip", "a file name outside the allowed shape")
                 if kind == "app" and "/" in name:
@@ -59,28 +61,25 @@ def read(plaintext: bytes, kind: str, report_id: str) -> Dict[str, bytes]:
                 raise Reject("zip", f"an entry does not unpack ({type(e).__name__})")
             if len(data) != info.file_size:
                 raise Reject("zip", "an entry's size is not what the ZIP says")
-            if name == MANIFEST:
-                manifest_raw = data
+            if name == REPORT:
+                report_raw = data
             else:
                 files[name] = data
-    if manifest_raw is None:
-        raise Reject("manifest", "no manifest.json")
-    check_manifest(manifest_raw, files, report_id)
-    return files
-
-
-def check_manifest(raw: bytes, files: Dict[str, bytes], report_id: str) -> None:
+    if report_raw is None:
+        raise Reject("report-json", "no report.json")
     try:
-        m = canonical.loads_strict(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
-        raise Reject("manifest", "not JSON")
-    if not isinstance(m, dict) or set(m) != {"v", "report_id", "files"} or m["v"] != 1:
-        raise Reject("manifest", "its keys")
-    if m["report_id"] != report_id:
-        raise Reject("manifest", "another report_id")
-    listed = m["files"]
-    if not isinstance(listed, list):
-        raise Reject("manifest", "files is not a list")
+        report = canonical.loads_strict(report_raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        raise Reject("report-json", "report.json is not JSON")
+    if not isinstance(report, dict):
+        raise Reject("report-json", "report.json is not an object")
+    check_files(report.get("files"), files)
+    return files, report
+
+
+def check_files(listed, files: Dict[str, bytes]) -> None:
+    if not isinstance(listed, list) or not listed:
+        raise Reject("manifest", "report.json's files is not a list of the files")
     seen = set()
     for e in listed:
         if not isinstance(e, dict) or set(e) != {"name", "size", "sha256"}:
@@ -92,19 +91,19 @@ def check_manifest(raw: bytes, files: Dict[str, bytes], report_id: str) -> None:
         if e["size"] != len(files[name]) or e["sha256"] != _sha(files[name]):
             raise Reject("manifest", "an entry's size or sha256")
     if seen != set(files):
-        raise Reject("manifest", "files in the ZIP it does not list")
+        raise Reject("manifest", "files in the ZIP report.json does not list")
 
 
-def manifest(files: Sequence[Tuple[str, bytes]], report_id: str) -> bytes:
-    return canonical.dumps({"v": 1, "report_id": report_id,
-                            "files": [{"name": n, "size": len(d), "sha256": _sha(d)} for n, d in files]})
+def files_list(files: Sequence[Tuple[str, bytes]]) -> List[dict]:
+    """report.json's files for these files, in their order."""
+    return [{"name": n, "size": len(d), "sha256": _sha(d)} for n, d in files]
 
 
-def build(files: Sequence[Tuple[str, bytes]], report_id: str) -> bytes:
-    """A ZIP as Megler makes it: the files in order, then manifest.json; deflate; fixed times (reproducible)."""
+def build(files: Sequence[Tuple[str, bytes]], report: dict) -> bytes:
+    """A ZIP as Megler makes it: the files in order, then report.json (canonical JSON); deflate; fixed times."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for name, data in list(files) + [(MANIFEST, manifest(files, report_id))]:
+        for name, data in list(files) + [(REPORT, canonical.dumps(report))]:
             info = zipfile.ZipInfo(name, date_time=FIXED_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16

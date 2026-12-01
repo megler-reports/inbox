@@ -41,9 +41,10 @@ def dumps(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
-def signed_bytes(summary: dict) -> bytes:
-    """What the device key signs: the summary without its sig, canonical (log.ct_sha256 is in it)."""
-    return dumps({k: v for k, v in summary.items() if k != "sig"})
+def signed_bytes(report: dict) -> bytes:
+    """What the device key signs: report.json without its sig, canonical (its files list, with each file's SHA-256,
+    ties the signature to the logs)."""
+    return dumps({k: v for k, v in report.items() if k != "sig"})
 
 
 def _no_duplicates(pairs):

@@ -1,4 +1,4 @@
-"""Is this Megler's log, and the log of what the summary says? (protocol-v1.md, "What the worker checks in the log")
+"""Is this Megler's log, and the log of what report.json says? (protocol-v1.md, "What the worker checks")
 
 Hard failures raise Reject; soft ones are notes in the verdict (and keep an unverified string off the public page)."""
 

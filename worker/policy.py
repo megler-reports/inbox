@@ -45,9 +45,14 @@ def check_ban(bans: dict, identity: str, packages) -> None:
             raise Reject("banned", "the package is on the ban list")
 
 
-def check_rate(rate: dict, identity: str) -> None:
+def check_global(rate: dict) -> None:
+    """Before decrypting: the day's cap over all reports."""
     if rate.get("total", 0) >= config.RATE_GLOBAL:
         raise Reject("global-limit", f"{config.RATE_GLOBAL} reports today already")
+
+
+def check_rate(rate: dict, identity: str) -> None:
+    check_global(rate)
     limit = config.RATE_NONE_BUCKET if identity == "none" else config.RATE_PER_IDENTITY
     if rate.get("by", {}).get(identity, 0) >= limit:
         raise Reject("rate-limit", f"{limit} reports today from this device key already")

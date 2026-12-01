@@ -43,10 +43,11 @@ def sample_files() -> List[Tuple[str, bytes]]:
     return [("megler.log", fixture("sample-log", "megler.log")), ("package.txt", fixture("sample-log", "package.txt"))]
 
 
-def base_summary(report_id: str = "0" * 31 + "1") -> dict:
-    s = json.loads(fixture("report-app", "summary.json"))
+def base_report(report_id: str = "0" * 31 + "1") -> dict:
+    """report.json of the fixture, without its files list and signature, under another report id."""
+    s = json.loads(fixture("report-app", "report.json"))
     s["report_id"] = report_id
-    for k in ("sig", "log"):
+    for k in ("sig", "files"):
         s.pop(k, None)
     return s
 
@@ -59,7 +60,7 @@ def attestation_for(key, *, attributes: Optional[int] = None, aik=None, wrong_na
     sig = (aik or AIK).sign(attest, padding.PKCS1v15(), hashes.SHA256())
     blob = b"MPCP" + bytes(44) + len(raw).to_bytes(2, "big") + raw + bytes(16)
     att = tpm.build_kads(attest, tpm.marshal_rsassa(sig), blob)
-    original = base64.b64decode(json.loads(fixture("report-app", "summary.json"))["device_key"]["attestation"])
+    original = base64.b64decode(json.loads(fixture("report-app", "report.json"))["device_key"]["attestation"])
     _, chain = tpm.split_container(original)
     return base64.b64encode(tpm.join_container(att, chain)).decode("ascii")
 
@@ -82,21 +83,17 @@ def sign(s: dict, key) -> str:
 
 
 class Report:
-    """A report to post: summary, ZIP, blob and parts, with hooks to break each on purpose."""
+    """A report to post as Megler makes it: report.json (s) signed and zipped with the files, encrypted, the public
+    header (header) for the issue's body; with hooks to break each part on purpose."""
 
     def __init__(self, report_id: str = "0" * 31 + "1", *, files=None, key="hello", mutate: Optional[Callable] = None,
-                 zip_bytes: Optional[bytes] = None, blob_hook: Optional[Callable] = None, sign_hook=None):
-        self.s = base_summary(report_id)
+                 zip_bytes: Optional[bytes] = None, blob_hook: Optional[Callable] = None,
+                 header_hook: Optional[Callable] = None):
+        self.s = base_report(report_id)
         if mutate:
             mutate(self.s)
         self.files = files if files is not None else sample_files()
-        self.plaintext = zip_bytes if zip_bytes is not None else archive.build(self.files, self.s["report_id"])
-        blob = envelope.encrypt(self.plaintext, PROJECT.public_key())
-        if blob_hook:
-            blob = blob_hook(blob)
-        self.blob = blob
-        self.s["log"] = {"enc": config.ENC, "parts": len(summ.split_blob(blob)),
-                         "ct_sha256": hashlib.sha256(blob).hexdigest(), "pt_size": len(self.plaintext)}
+        self.s["files"] = archive.files_list(self.files)
         self.key = None
         if key == "hello":
             self.key = DEVICE
@@ -113,16 +110,29 @@ class Report:
             self.s["device_key"] = key
         if self.key is not None:
             self.s["sig"] = sign(self.s, self.key)
-        if sign_hook:
-            sign_hook(self.s)
+        self._zip_bytes, self._blob_hook, self._header_hook = zip_bytes, blob_hook, header_hook
+        self.seal()
+
+    def seal(self) -> "Report":
+        """The ZIP, the blob and the header from s as it is now (not signed again: a test that changes s after the
+        signature gets a report whose signature no longer holds)."""
+        self.plaintext = self._zip_bytes if self._zip_bytes is not None else archive.build(self.files, self.s)
+        blob = envelope.encrypt(self.plaintext, PROJECT.public_key())
+        if self._blob_hook:
+            blob = self._blob_hook(blob)
+        self.blob = blob
+        self.header = summ.header_of(self.s, hashlib.sha256(blob).hexdigest(), len(summ.split_blob(blob)))
+        if self._header_hook:
+            self._header_hook(self.header)
+        return self
 
     @property
     def title(self) -> str:
-        return f"report v1 {self.s['report_id']}"
+        return f"report v1 {self.header['report_id']}"
 
     @property
     def body(self) -> str:
-        return summ.issue_body(self.s)
+        return summ.issue_body(self.header)
 
     @property
     def parts(self) -> List[str]:

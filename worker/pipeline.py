@@ -82,21 +82,21 @@ class Worker:
             if issue.author != config.BOT_LOGIN:
                 raise Reject("author", "not the bot's issue")
             report_id = summ.parse_title(issue.title)
-            s = summ.parse_body(issue.body)
-            summ.check_summary(s, report_id, issue.created_at)
-            blob = self._parts(issue, s, last_part_event)
+            header = summ.parse_body(issue.body)
+            summ.check_header(header, report_id, issue.created_at)
+            blob = self._parts(issue, header, last_part_event)
             if blob is None:
                 age = (self.now() - issue.created_at).total_seconds()
                 if age < config.PARTS_TIMEOUT_S:
                     return Outcome(issue.number, report_id, "waiting")
-                raise Reject("parts-missing", f"not all {s['log']['parts']} parts after {int(age)} s")
-            return self._process(issue, report_id, s, blob)
+                raise Reject("parts-missing", f"not all {header['log']['parts']} parts after {int(age)} s")
+            return self._process(issue, report_id, header, blob)
         except Reject as r:
             self._delete(issue)
             return Outcome(issue.number, report_id, "rejected:" + r.code, r.detail)
 
-    def _parts(self, issue: Issue, s: dict, last_part_event: bool) -> Optional[bytes]:
-        parts = s["log"]["parts"]
+    def _parts(self, issue: Issue, header: dict, last_part_event: bool) -> Optional[bytes]:
+        parts = header["log"]["parts"]
         blob = summ.assemble(self.backend.list_comments(issue.number), parts)
         if blob is None and last_part_event:
             for wait in config.LAST_PART_RETRY_S:
@@ -106,24 +106,26 @@ class Worker:
                     break
         return blob
 
-    def _process(self, issue: Issue, report_id: str, s: dict, blob: bytes) -> Outcome:
-        if envelope.sha256_hex(blob) != s["log"]["ct_sha256"]:
+    def _process(self, issue: Issue, report_id: str, header: dict, blob: bytes) -> Outcome:
+        if envelope.sha256_hex(blob) != header["log"]["ct_sha256"]:
             raise Reject("ct-hash", "the parts' SHA-256 is not log.ct_sha256")
-        key = devicekey.evaluate(s, self.trust, self.now())
         head = self.backend.logs_head()
+        marker = self.backend.logs_read(policy.id_path(report_id), head)
+        if marker is not None:
+            return self._finish_earlier(issue, report_id, json.loads(marker), head)
+        rate = policy.load_json(self.backend.logs_read(policy.rate_path(self.now().date()), head), {})
+        policy.check_global(rate)
+
+        plaintext = envelope.decrypt(blob, self.private_key)
+        if len(plaintext) > config.MAX_PLAINTEXT:
+            raise Reject("envelope", "the plaintext is too big")
+        files, s = archive.read(plaintext, header["kind"])
+        summ.check_report(s, header)
+        key = devicekey.evaluate(s, self.trust, self.now())
         bans = policy.load_json(self.backend.logs_read(policy.BANS_PATH, head), {})
         packages = [s["app"]["package"]] if s["kind"] == "app" else list(s["app"])
         policy.check_ban(bans, key.identity, packages)
-        marker = self.backend.logs_read(policy.id_path(report_id), head)
-        if marker is not None:
-            return self._finish_earlier(issue, report_id, s, json.loads(marker), head)
-        policy.check_rate(policy.load_json(self.backend.logs_read(policy.rate_path(self.now().date()), head), {}),
-                          key.identity)
-
-        plaintext = envelope.decrypt(blob, self.private_key)
-        if len(plaintext) != s["log"]["pt_size"]:
-            raise Reject("envelope", "the plaintext's size is not log.pt_size")
-        files = archive.read(plaintext, s["kind"], report_id)
+        policy.check_rate(rate, key.identity)
         findings = logcheck.check(files, s, self._map_check(head))
 
         rescrubbed = 0
@@ -137,7 +139,11 @@ class Worker:
             c2, counts = self.scrubber.scrub(comment)
             rescrubbed += sum(counts.values())
             s = dict(s, comment=c2)
-        zipped = archive.build(clean, report_id)
+        # What is kept: the report as checked, its comment scrubbed again, its files list for the files scrubbed
+        # again, and no signature (it was over what Megler sent; verdict.json says it verified).
+        kept = {k: v for k, v in s.items() if k != "sig"}
+        kept["files"] = archive.files_list(clean)
+        zipped = archive.build(clean, kept)
 
         quarantined = bool(key.quarantine)
         verdict = {
@@ -145,25 +151,27 @@ class Worker:
             "quarantine": key.quarantine,
             "notes": findings.notes + ([f"no map index for {', '.join(sorted(findings.maps_missing))}: offsets unchecked"]
                                        if findings.maps_missing else []),
-            "device_key": {"kind": key.kind, "attested": key.attested, "identity": key.identity, **key.details},
+            "device_key": {"kind": key.kind, "attested": key.attested, "signed": "sig" in s,
+                           "identity": key.identity, **key.details},
             "offsets_checked": findings.offsets_checked,
             "rescrubbed": rescrubbed,
             "unverified": sorted(findings.unverified),
+            "header": header,
             "inbox_issue": issue.number,
             "received": issue.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
             "run": self.run_url,
         }
-        when = issue.created_at
-        folder = policy.log_dir(report_id, when)
+        folder = policy.log_dir(report_id, issue.created_at)
         stored = {
             f"{folder}/report.zip": zipped,
-            f"{folder}/summary.json": json.dumps(s, indent=2, ensure_ascii=False).encode("utf-8") + b"\n",
+            f"{folder}/summary.json": json.dumps(kept, indent=2, ensure_ascii=False).encode("utf-8") + b"\n",
             f"{folder}/verdict.json": json.dumps(verdict, indent=2).encode("utf-8") + b"\n",
         }
         self._store(report_id, key.identity, folder, stored)
 
-        title = publish.title(s)
-        body = publish.body(s, verdict, folder, len(clean), sum(len(d) for _, d in clean), findings.unverified)
+        title = publish.title(kept)
+        body = publish.body(kept, header, verdict, folder, len(clean), sum(len(d) for _, d in clean),
+                            findings.unverified)
         labels = [config.SITE_LABEL] + ([config.SITE_LABEL_QUARANTINE] if quarantined else [])
         url = self.backend.create_site_issue(title, body, labels)
         self._mark_published(report_id, folder, url)
@@ -212,7 +220,7 @@ class Worker:
                 self.sleep(1)
         raise RuntimeError("the logs repo kept moving")
 
-    def _finish_earlier(self, issue: Issue, report_id: str, s: dict, marker: dict, head: str) -> Outcome:
+    def _finish_earlier(self, issue: Issue, report_id: str, marker: dict, head: str) -> Outcome:
         """The id is stored already: a replay, unless it is this very issue whose run stopped before publishing."""
         folder = marker.get("path", "")
         verdict_raw = self.backend.logs_read(f"{folder}/verdict.json", head) if folder else None
@@ -221,13 +229,13 @@ class Worker:
             raise Reject("replay", "this report_id was stored before")
         url = marker.get("published")
         if not url:
-            stored = json.loads(self.backend.logs_read(f"{folder}/summary.json", head) or b"{}")
+            kept = json.loads(self.backend.logs_read(f"{folder}/summary.json", head) or b"{}")
             zipped = self.backend.logs_read(f"{folder}/report.zip", head) or b""
-            files = archive.read(zipped, stored.get("kind", "app"), report_id) if zipped else {}
-            body = publish.body(stored, verdict, folder, len(files), sum(map(len, files.values())),
-                                set(verdict.get("unverified", [])))
+            files = archive.read(zipped, kept.get("kind", "app"))[0] if zipped else {}
+            body = publish.body(kept, verdict.get("header", {}), verdict, folder, len(files),
+                                sum(map(len, files.values())), set(verdict.get("unverified", [])))
             labels = [config.SITE_LABEL] + ([config.SITE_LABEL_QUARANTINE] if verdict.get("verdict") == "quarantined" else [])
-            url = self.backend.create_site_issue(publish.title(stored), body, labels)
+            url = self.backend.create_site_issue(publish.title(kept), body, labels)
             self._mark_published(report_id, folder, url)
         self._delete(issue)
         return Outcome(issue.number, report_id, verdict.get("verdict", "accepted"), "finished an earlier run", url)

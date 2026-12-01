@@ -17,7 +17,7 @@ def map_check(version, arch, module, offset, code):
 
 class LogCheck(unittest.TestCase):
     def setUp(self):
-        self.s = h.base_summary()
+        self.s = h.base_report()
 
     def files(self, transform=None):
         return dict(h.change_log(transform) if transform else h.sample_files())

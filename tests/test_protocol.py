@@ -38,13 +38,24 @@ class Canonical(unittest.TestCase):
         self.assertEqual(canonical.signed_bytes({"sig": "x", "a": 1}), b'{"a":1}')
 
 
-class Summary(unittest.TestCase):
+class Header(unittest.TestCase):
+    """The public header: routing only, every value of a fixed shape."""
+
     def setUp(self):
         self.r = h.Report()
 
     def test_good(self):
-        s = summ.parse_body(self.r.body)
-        summ.check_summary(s, summ.parse_title(self.r.title), h.NOW)
+        header = summ.parse_body(self.r.body)
+        summ.check_header(header, summ.parse_title(self.r.title), h.NOW)
+        self.assertEqual(set(header), {"v", "report_id", "kind", "created", "megler", "log"})
+        self.assertEqual(set(header["megler"]), {"version", "arch"})
+        self.assertEqual(set(header["log"]), {"enc", "parts", "ct_sha256"})
+
+    def test_nothing_private_in_the_public_body(self):
+        body = self.r.body
+        for private in ("com.example.notes", "Example Notes", "Elite", "HP", "Crashes", "Windows.Mobile", "T4",
+                        "broken", self.r.s["device_key"]["pub"][:20], self.r.s["sig"][:20], "megler.log"):
+            self.assertNotIn(private, body)
 
     def test_titles(self):
         for bad in ("report v1 ABC", "report v2 " + "0" * 32, "report v1 " + "0" * 32 + " ", "Report v1 " + "0" * 32):
@@ -63,28 +74,71 @@ class Summary(unittest.TestCase):
                 self.assertEqual(c.exception.code, code)
 
     def _bad(self, mutate, code="schema", issue_time=h.NOW):
+        header = h.deep(self.r.header)
+        mutate(header)
+        with self.assertRaises(Reject) as c:
+            summ.check_header(header, self.r.header["report_id"], issue_time)
+        self.assertEqual(c.exception.code, code)
+
+    def test_header_rejections(self):
+        cases = {
+            "a comment in public": lambda x: x.update(comment="hello @someone"),
+            "the device in public": lambda x: x.update(device={"model": "Lumia 950"}),
+            "the app in public": lambda x: x.update(app={"package": "com.example.notes"}),
+            "a device key in public": lambda x: x.update(device_key={"kind": "none"}),
+            "no log": lambda x: x.pop("log"),
+            "build in public": lambda x: x["megler"].update(build="release"),
+            "pt_size": lambda x: x["log"].update(pt_size=100),
+            "v2": lambda x: x.update(v=2),
+            "v true": lambda x: x.update(v=True),
+            "kind": lambda x: x.update(kind="some"),
+            "created form": lambda x: x.update(created="2026-12-01 10:00:00"),
+            "version": lambda x: x["megler"].update(version="0.1.844"),
+            "version text": lambda x: x["megler"].update(version="buy pills"),
+            "arch": lambda x: x["megler"].update(arch="arm"),
+            "enc": lambda x: x["log"].update(enc="aes"),
+            "parts 31": lambda x: x["log"].update(parts=31),
+            "ct hex": lambda x: x["log"].update(ct_sha256="X" * 64),
+        }
+        for what, mutate in cases.items():
+            with self.subTest(what):
+                self._bad(mutate)
+
+    def test_report_id_and_created(self):
+        self._bad(lambda x: x.update(report_id="f" * 32), "report-id")
+        self._bad(lambda x: None, "created", issue_time=h.NOW + dt.timedelta(days=40))
+        self._bad(lambda x: None, "created", issue_time=h.NOW - dt.timedelta(days=2))
+
+
+class ReportJson(unittest.TestCase):
+    """report.json, the report inside the encrypted ZIP."""
+
+    def setUp(self):
+        self.r = h.Report()
+
+    def test_good(self):
+        summ.check_report(self.r.s, self.r.header)
+
+    def _bad(self, mutate, code="schema"):
         s = h.deep(self.r.s)
         mutate(s)
         with self.assertRaises(Reject) as c:
-            summ.check_summary(s, self.r.s["report_id"], issue_time)
+            summ.check_report(s, self.r.header)
         self.assertEqual(c.exception.code, code)
 
     def test_schema_rejections(self):
         cases = {
             "extra member": lambda s: s.update(extra=1),
             "no status": lambda s: s.pop("status"),
-            "v2": lambda s: s.update(v=2),
-            "v true": lambda s: s.update(v=True),
-            "kind": lambda s: s.update(kind="some"),
-            "created form": lambda s: s.update(created="2026-12-01 10:00:00"),
-            "version": lambda s: s["megler"].update(version="0.1.844"),
-            "arch": lambda s: s["megler"].update(arch="arm"),
+            "no files": lambda s: s.pop("files"),
+            "files not entries": lambda s: s.update(files=["megler.log"]),
+            "a log member": lambda s: s.update(log={}),
             "build": lambda s: s["megler"].update(build="a b"),
             "os version": lambda s: s["os"].update(version="10.0.1.2"),
             "model empty": lambda s: s["device"].update(model=""),
             "model newline": lambda s: s["device"].update(model="Lumia\n950"),
             "ram": lambda s: s["device"].update(ram_mb=12),
-            "ram float": lambda s: s["device"].update(ram_mb="3276"),
+            "ram as text": lambda s: s["device"].update(ram_mb="3276"),
             "tier": lambda s: s.update(tier="T5"),
             "package": lambda s: s["app"].update(package="notes"),
             "app extra": lambda s: s["app"].update(icon="x"),
@@ -94,9 +148,6 @@ class Summary(unittest.TestCase):
             "status untested": lambda s: s.update(status="untested"),
             "comment long": lambda s: s.update(comment="x" * 1001),
             "comment control": lambda s: s.update(comment="a\x00b"),
-            "enc": lambda s: s["log"].update(enc="aes"),
-            "parts 31": lambda s: s["log"].update(parts=31),
-            "ct hex": lambda s: s["log"].update(ct_sha256="X" * 64),
             "key kind": lambda s: s["device_key"].update(kind="hello"),
             "pub not base64": lambda s: s["device_key"].update(pub="%%%"),
             "sig without key": lambda s: s.update(device_key={"kind": "none"}),
@@ -106,17 +157,22 @@ class Summary(unittest.TestCase):
         }
         for what, mutate in cases.items():
             with self.subTest(what):
-                self._bad(mutate)
+                self._bad(mutate, "header-mismatch" if what == "all with object" else "schema")
 
-    def test_report_id_and_created(self):
-        self._bad(lambda s: s.update(report_id="f" * 32), "report-id")
-        self._bad(lambda s: None, "created", issue_time=h.NOW + dt.timedelta(days=40))
-        self._bad(lambda s: None, "created", issue_time=h.NOW - dt.timedelta(days=2))
+    def test_header_mismatch(self):
+        for what, mutate in {
+            "report_id": lambda s: s.update(report_id="f" * 32),
+            "created": lambda s: s.update(created="2026-12-01T10:00:01Z"),
+            "version": lambda s: s["megler"].update(version="0.1.0.845"),
+            "arch": lambda s: s["megler"].update(arch="ARM64"),
+        }.items():
+            with self.subTest(what):
+                self._bad(mutate, "header-mismatch")
 
     def test_all_kind(self):
-        s = h.deep(self.r.s)
-        s.update(kind="all", app=["com.example.notes", "com.example.chat"])
-        summ.check_summary(s, s["report_id"], h.NOW)
+        r = h.Report(mutate=lambda s: s.update(kind="all", app=["com.example.notes", "com.example.chat"]))
+        summ.check_report(r.s, r.header)
+        self.assertEqual(r.header["kind"], "all")
 
 
 class Parts(unittest.TestCase):
@@ -183,11 +239,18 @@ class Envelope(unittest.TestCase):
 
 
 class Archive(unittest.TestCase):
-    RID = "0" * 31 + "1"
+    def report(self, files):
+        r = h.base_report()
+        r["files"] = archive.files_list(files)
+        r["device_key"] = {"kind": "none"}
+        return r
 
     def test_round_trip(self):
         files = h.sample_files()
-        self.assertEqual(archive.read(archive.build(files, self.RID), "app", self.RID), dict(files))
+        r = self.report(files)
+        got_files, got_report = archive.read(archive.build(files, r), "app")
+        self.assertEqual(got_files, dict(files))
+        self.assertEqual(got_report, r)
 
     def _zip(self, entries):
         out = io.BytesIO()
@@ -198,30 +261,32 @@ class Archive(unittest.TestCase):
 
     def test_rejections(self):
         log = b"10:00:00.000 I x\n"
-        man = lambda files, rid=self.RID: archive.manifest(files, rid)
         good = [("megler.log", log)]
+        rep = lambda files: canonical.dumps(self.report(files))
         cases = {
             "not a zip": (b"PK nonsense", "zip"),
-            "no manifest": (self._zip(good), "manifest"),
-            "other report": (self._zip(good + [("manifest.json", man(good, "f" * 32))]), "manifest"),
-            "unlisted file": (self._zip(good + [("x.log", log), ("manifest.json", man(good))]), "manifest"),
-            "wrong hash": (self._zip([("megler.log", log + b"!"), ("manifest.json", man(good))]), "manifest"),
-            "bad name": (self._zip([("../x.log", log), ("manifest.json", man([("../x.log", log)]))]), "zip"),
-            "exe": (self._zip([("a.exe", log), ("manifest.json", man([("a.exe", log)]))]), "zip"),
-            "folder in app": (self._zip([("A/megler.log", log), ("manifest.json", man([("A/megler.log", log)]))]), "zip"),
-            "two of a name": (self._zip(good + good + [("manifest.json", man(good))]), "zip"),
+            "no report.json": (self._zip(good), "report-json"),
+            "report.json not JSON": (self._zip(good + [("report.json", b"{nope")]), "report-json"),
+            "report.json a list": (self._zip(good + [("report.json", b"[]")]), "report-json"),
+            "unlisted file": (self._zip(good + [("x.log", log), ("report.json", rep(good))]), "manifest"),
+            "wrong hash": (self._zip([("megler.log", log + b"!"), ("report.json", rep(good))]), "manifest"),
+            "listed, not there": (self._zip([("report.json", rep(good))]), "manifest"),
+            "bad name": (self._zip([("../x.log", log), ("report.json", rep([("../x.log", log)]))]), "zip"),
+            "exe": (self._zip([("a.exe", log), ("report.json", rep([("a.exe", log)]))]), "zip"),
+            "folder in app": (self._zip([("A/megler.log", log), ("report.json", rep([("A/megler.log", log)]))]), "zip"),
+            "two of a name": (self._zip(good + good + [("report.json", rep(good))]), "zip"),
         }
         for what, (data, code) in cases.items():
             with self.subTest(what):
                 with self.assertRaises(Reject) as c:
-                    archive.read(data, "app", self.RID)
+                    archive.read(data, "app")
                 self.assertEqual(c.exception.code, code)
 
     def test_size_limits(self):
         big = b"0" * (config.MAX_FILE + 1)
-        data = self._zip([("megler.log", big), ("manifest.json", archive.manifest([("megler.log", big)], self.RID))])
+        data = self._zip([("megler.log", big), ("report.json", canonical.dumps(self.report([("megler.log", big)])))])
         with self.assertRaises(Reject) as c:
-            archive.read(data, "app", self.RID)
+            archive.read(data, "app")
         self.assertEqual(c.exception.code, "zip")
 
 
@@ -229,34 +294,37 @@ class Fixtures(unittest.TestCase):
     """shared/fixtures holds together: what Megler's side is checked against must itself be right."""
 
     def _check(self, name):
-        s = json.loads(h.fixture(name, "summary.json"))
+        header = json.loads(h.fixture(name, "header.json"))
         body = h.fixture(name, "body.md").decode("utf-8")
-        self.assertEqual(summ.parse_body(body), s)
-        self.assertEqual(body, summ.issue_body(s) + "\n")
+        self.assertEqual(summ.parse_body(body), header)
+        self.assertEqual(body, summ.issue_body(header) + "\n")
         title = h.fixture(name, "title.txt").decode("utf-8").strip()
-        summ.check_summary(s, summ.parse_title(title), h.NOW)
-        parts = [h.fixture(name, f"part-{i}.txt").decode("utf-8") for i in range(1, s["log"]["parts"] + 1)]
-        blob = summ.assemble([(config.BOT_LOGIN, p) for p in parts], s["log"]["parts"])
-        self.assertEqual(hashlib.sha256(blob).hexdigest(), s["log"]["ct_sha256"])
+        summ.check_header(header, summ.parse_title(title), h.NOW)
+        parts = [h.fixture(name, f"part-{i}.txt").decode("utf-8") for i in range(1, header["log"]["parts"] + 1)]
+        blob = summ.assemble([(config.BOT_LOGIN, p) for p in parts], header["log"]["parts"])
+        self.assertEqual(hashlib.sha256(blob).hexdigest(), header["log"]["ct_sha256"])
         plain = envelope.decrypt(blob, h.PROJECT)
         self.assertEqual(plain, h.fixture(name, "plaintext.zip"))
-        self.assertEqual(len(plain), s["log"]["pt_size"])
-        self.assertEqual(canonical.signed_bytes(s), h.fixture(name, "signed-bytes.json"))
+        files, report = archive.read(plain, header["kind"])
+        with zipfile.ZipFile(io.BytesIO(plain)) as z:
+            self.assertEqual(z.read("report.json"), h.fixture(name, "report.json"))
+        self.assertEqual(canonical.dumps(report), h.fixture(name, "report.json"))
+        summ.check_report(report, header)
+        self.assertEqual(canonical.signed_bytes(report), h.fixture(name, "signed-bytes.json"))
         kat = json.loads(h.fixture(name, "known-answers.json"))
         gcm = AESGCM(bytes.fromhex(kat["aes_key_hex"])).encrypt(bytes.fromhex(kat["nonce_hex"]), plain, None)
         self.assertEqual(hashlib.sha256(gcm).hexdigest(), kat["gcm_ciphertext_and_tag_sha256"])
         self.assertEqual(blob[2 + 384:], bytes.fromhex(kat["nonce_hex"]) + gcm)
-        archive.read(plain, s["kind"], s["report_id"])
-        return s
+        return report
 
     def test_report_app(self):
-        s = self._check("report-app")
-        h.DEVICE.public_key().verify(base64.b64decode(s["sig"]), h.fixture("report-app", "signed-bytes.json"),
+        r = self._check("report-app")
+        h.DEVICE.public_key().verify(base64.b64decode(r["sig"]), h.fixture("report-app", "signed-bytes.json"),
                                      padding.PKCS1v15(), hashes.SHA256())
 
     def test_report_all(self):
-        s = self._check("report-all")
-        self.assertEqual(s["log"]["parts"], 3)
+        self._check("report-all")
+        self.assertEqual(json.loads(h.fixture("report-all", "header.json"))["log"]["parts"], 3)
 
 
 if __name__ == "__main__":
