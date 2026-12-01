@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.zip binary
+*.bin binary
+*.der binary
+shared/fixtures/** -text
