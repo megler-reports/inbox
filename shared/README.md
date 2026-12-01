@@ -5,7 +5,7 @@ together with both sides, and keep both sides' tests green.
 
 | file | what |
 |---|---|
-| `protocol-v1.md` | the report on the wire: issue, summary, canonical JSON, device keys, encryption, ZIP, scrubbing, checks |
+| `protocol-v1.md` | the report on the wire: the public header, report.json, canonical JSON, device keys, encryption, ZIP, scrubbing, checks |
 | `scrub-rules.json` | the scrubbing rules, in a regex subset Python `re` and C++ `std::regex` (ECMAScript) read alike |
 | `scrub-cases.json` | input and expected output both scrubbers must give, built from the shapes of real Megler logs (all values made up) |
 | `fixtures/` | TEST-ONLY keys, a scrubbed sample log, two sample reports encrypted with the TEST project key, a map index |

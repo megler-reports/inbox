@@ -149,23 +149,26 @@ def big_prev_log(seed: int = 844) -> str:
     return "\n".join(out) + "\n"
 
 
-def report(folder: str, s: dict, files, project_pub, device_key, *, aes_key: bytes, nonce: bytes) -> None:
-    plaintext = archive.build(files, s["report_id"])
+def report(folder: str, r: dict, files, project_pub, device_key, *, aes_key: bytes, nonce: bytes) -> None:
+    """A report as Megler makes it: report.json (with the files list, signed by the device key) zipped with the files,
+    encrypted, cut into parts; the public header for the issue's body."""
+    r["files"] = archive.files_list(files)
+    signed = canonical.signed_bytes(r)
+    if device_key is not None:
+        r["sig"] = base64.b64encode(device_key.sign(signed, padding.PKCS1v15(), hashes.SHA256())).decode("ascii")
+    plaintext = archive.build(files, r)
     blob = envelope.encrypt(plaintext, project_pub, aes_key=aes_key, nonce=nonce)
     parts = summ.split_blob(blob)
-    s["log"] = {"enc": "rsa3072-oaep-sha256+aes256-gcm", "parts": len(parts),
-                "ct_sha256": hashlib.sha256(blob).hexdigest(), "pt_size": len(plaintext)}
-    signed = canonical.signed_bytes(s)
-    if device_key is not None:
-        s["sig"] = base64.b64encode(device_key.sign(signed, padding.PKCS1v15(), hashes.SHA256())).decode("ascii")
+    header = summ.header_of(r, hashlib.sha256(blob).hexdigest(), len(parts))
     os.makedirs(folder, exist_ok=True)
     for old in os.listdir(folder):
         os.remove(os.path.join(folder, old))
-    write(os.path.join(folder, "title.txt"), f"report v1 {s['report_id']}\n", "w")
-    write(os.path.join(folder, "body.md"), summ.issue_body(s) + "\n", "w")
+    write(os.path.join(folder, "title.txt"), f"report v1 {r['report_id']}\n", "w")
+    write(os.path.join(folder, "body.md"), summ.issue_body(header) + "\n", "w")
     for i, p in enumerate(parts, 1):
         write(os.path.join(folder, f"part-{i}.txt"), p + "\n", "w")
-    write(os.path.join(folder, "summary.json"), json.dumps(s, indent=2, ensure_ascii=False) + "\n", "w")
+    write(os.path.join(folder, "header.json"), json.dumps(header, indent=2) + "\n", "w")
+    write(os.path.join(folder, "report.json"), canonical.dumps(r))
     write(os.path.join(folder, "signed-bytes.json"), signed)
     write(os.path.join(folder, "plaintext.zip"), plaintext)
     gcm = blob[2 + 384 + 12:]
@@ -178,7 +181,7 @@ def report(folder: str, s: dict, files, project_pub, device_key, *, aes_key: byt
         "gcm_ciphertext_and_tag_sha256": hashlib.sha256(gcm).hexdigest(), "gcm_length": len(gcm),
         "blob_sha256": hashlib.sha256(blob).hexdigest(), "blob_length": len(blob),
         "signed_bytes_sha256": hashlib.sha256(signed).hexdigest(),
-        "sig_b64": s.get("sig"),
+        "sig_b64": r.get("sig"),
     }, indent=2) + "\n", "w")
 
 

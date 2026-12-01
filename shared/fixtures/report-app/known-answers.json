@@ -2,11 +2,11 @@
   "about": "AES-GCM is deterministic for a given key and nonce: with these, Megler's BCrypt must give this ciphertext||tag for plaintext.zip. RSA-OAEP is not (random padding): check it by having the worker decrypt what Megler makes (python -m worker check). TEST values only.",
   "aes_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
   "nonce_hex": "6465666768696a6b6c6d6e6f",
-  "plaintext_sha256": "e92181b5ec48a8536dd41e04af632d30e92c7a048c21a894d374b3912bf37bab",
-  "gcm_ciphertext_and_tag_sha256": "221dee06ac3c6b1bdd08ca272c348016d07c7371291aab3b7b93aebea3b0eafe",
-  "gcm_length": 2235,
-  "blob_sha256": "9d469f5b8a1aedec5d3b2de70fb8b2a8fbf4fd1a9ffb5708eedecb8a8598281c",
-  "blob_length": 2633,
-  "signed_bytes_sha256": "433538f14dff7554d3b7b123559ee0bddcfc1d2c9a5fee418b22f35722a48851",
-  "sig_b64": "bQZWqmstcqQM7L9dQ5Bt5yd3xsWh8wYSxLNzPOCNRXKGn+9pbWgnYC8Z/D4C8z7Q2Npg1Iuj4VcnO3t4VmHaOZIDYo7k69bEvmbZCQryseVHZ4ydmyxXqbvVbbRUUV4PXjeOEHPVoJDe0ZwWQ2khAi2eD1/W+YdJSLb2SrQt3VIaO8Y/5wsvnRhWPI7rXX6bEJM5rMuq4ZgErxRvhosXAwXo9XtiUeg0ryRKE05QtrMUxZGiVTEKnaXMTHs52GGZYotgJLvBDENjz6ze7leR3oWzrAV/nEzfuID61iw8qO8OtpCPWG8kvoxUUousnYXG4LJ1o/5PSLZw03D21wV8WQ=="
+  "plaintext_sha256": "59043cb725122c9a713faaad028833f525ba64dbd72e479b66d6f8a15df34b72",
+  "gcm_ciphertext_and_tag_sha256": "9a4a57869f52305198e6a2e9412b6a9a79cea72f2d107625b690848625b66770",
+  "gcm_length": 5197,
+  "blob_sha256": "9f285f29a2fdc6194507e4e460cefabfb250d0eca741facde6d2c6c7c2703deb",
+  "blob_length": 5595,
+  "signed_bytes_sha256": "3b2d1fe531f30905fae15345acddd277496cc27f974c7699b705fe3810ccb916",
+  "sig_b64": "cq123zixkTD/Yxf9+mKDAfOH0mJnZv/S/oGa4g4EhEEnNYodIiUDIXZJpKofCROhF6TJ+Rg5rSVa7kkhQjUL+HPhGsWnaiHWgjWTfkkAYDszrKVMLvmtyYpAN0pUd8K0foUYWAH6br4kT7XCxvfHkjUQJbCeMs8BoYB/cL1hB09qdxFnsmDtRHJ5lHGuPmwDHvEC5HC9qzeiA0f32jrqeCYOElC+qXp3vjo5T7KtgDe2bTj+5wyv3G5uVuUVxsPiKvGZyWVUG32qrt2/qFt7godzLabw2Y9DjhgwIFRsRm13KySc1qFrF9BnNMYQMJfaJQOf2MJyxtlse7ncLrRnqQ=="
 }

@@ -1,13 +1,30 @@
-shared/ is complete for the Megler side (2026-12-01).
+shared/ is ready for the Megler side (rewritten 2026-12-01, after the public/private split).
 
-Read protocol-v1.md first. Copy scrub-rules.json and scrub-cases.json; the C++ scrubber must give every case's
+WHAT CHANGED (protocol v1 is not live yet, so v1 itself changed; take the current files, drop anything made before):
+
+- The issue's body is now only the PUBLIC HEADER, routing data with no free text:
+    {"created","kind","log":{"ct_sha256","enc","parts"},"megler":{"arch","version"},"report_id","v"}
+  Exactly those members; anything more (a comment, the device, the app, a key, pt_size, megler.build) is rejected.
+- Everything else is the REPORT: report.json inside the encrypted ZIP (protocol-v1.md, section 4): os, device, tier,
+  app, graphics, flags, status, comment, device_key, sig, megler.build, and its v/report_id/kind/created/megler
+  version+arch, which must equal the header's (else header-mismatch).
+- manifest.json is gone: report.json's "files" lists every log file with its size and SHA-256.
+- The device key now signs canonical report.json without "sig" (its files list covers the logs). It no longer signs
+  log.ct_sha256 (the header comes after the signature: scrub, list files, sign, zip, encrypt, then the header).
+- log.pt_size is gone.
+- Why, and why the phone's model and the app's package are private too: protocol-v1.md, section 1.
+- Fixtures remade: report-app/ and report-all/ now hold header.json and report.json (exact zipped bytes) instead of
+  summary.json; body.md is the header; signed-bytes.json is report.json without sig.
+- Earlier (05c0916, still true): scrub-rules.json has a top-level "protect" (Megler's header and "phone: ... of
+  memory" lines are left whole by both passes), device-name is not echoed, the ipv4 rule's context changed;
+  scrub-cases.json has 85 cases.
+
+TO START: read protocol-v1.md. Copy scrub-rules.json and scrub-cases.json; the C++ scrubber must give every case's
 "out" for its "in" (and "out" again for "out"). Encrypt to fixtures/keys/TEST-ONLY-project-key.public.bcrypt.b64
-(BCRYPT_RSAPUBLIC_BLOB) while testing; check AES-GCM against fixtures/report-*/known-answers.json; check whole
-reports with: python -m worker check <folder> --key shared/fixtures/keys/TEST-ONLY-project-key.private.pem
---trust shared/fixtures/trust --maps shared/fixtures/maps   (from the root of this repository).
-Bot token at build time: MEGLER_REPORT_TOKEN, else the untracked file build/report-token.txt.
+(BCRYPT_RSAPUBLIC_BLOB) while testing; check AES-GCM against fixtures/report-*/known-answers.json and canonical JSON
+against fixtures/report-app/signed-bytes.json; check whole reports with, from the root of this repository:
 
-Changed since first READY (148c22e), in 05c0916: scrub-rules.json has a top-level "protect" (Megler's header and
-"phone: ... of memory" lines are left whole by both passes), device-name is no longer echoed, and the ipv4 rule's
-context changed (not after '_' or '-', and a ".apk"-like suffix keeps a version); scrub-cases.json has 85 cases.
-Take the current files.
+    python -m worker check <folder> --key shared/fixtures/keys/TEST-ONLY-project-key.private.pem \
+        --trust shared/fixtures/trust --maps shared/fixtures/maps
+
+Bot token at build time: MEGLER_REPORT_TOKEN, else the untracked file build/report-token.txt.
