@@ -1,0 +1,11 @@
+{
+  "about": "Roots an AIK certificate chain may end at, by SHA-256 fingerprint of the root certificate the chain itself carries (self-signed). A root given as a certificate file in this folder (.pem, .crt, .cer) counts as well. Check a fingerprint before trusting it: a wrong one makes attestations fail (reports quarantined), never pass.",
+  "roots": [
+    {
+      "name": "Microsoft TPM Root Certificate Authority 2014",
+      "sha256": "870c7a35ceab3d59979f2c6a524042d404cb71518004350925fb2ced79a999da",
+      "valid": "2014-12-10 to 2039-12-10",
+      "source": "Microsoft PKI's WebTrust management assertion listing its root CAs (not yet compared with the certificate itself: see SETUP.md)"
+    }
+  ]
+}
