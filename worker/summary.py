@@ -199,7 +199,9 @@ def check_report(s: dict, header: dict) -> None:
     for f in flags:
         if not isinstance(f, str) or len(f) > 80 or not FLAG.fullmatch(f):
             raise Reject("schema", "flags[]")
-    if s["status"] not in STATUSES:
+    # A report of all logs carries no judgement of its own (one status for every app in it would say nothing): Megler
+    # sends "none" there; a status chosen by a Megler from before that is taken and not used.
+    if s["status"] not in STATUSES and not (s["status"] == "none" and s["kind"] == "all"):
         raise Reject("schema", "status")
     if s.get("comment") is not None:
         _text(s["comment"], "comment", config.COMMENT_MAX, empty=True)

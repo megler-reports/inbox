@@ -51,7 +51,8 @@ def public_summary(summary: dict, header: dict, unverified: set, quarantined: bo
 def title(summary: dict) -> str:
     what = summary["app"]["package"] if summary["kind"] == "app" else f"all logs ({len(summary['app'])} apps)"
     d = summary["device"]
-    t = f"report: {what}, {summary['status']}, {d['model']} ({summary['tier']}), Megler {summary['megler']['version']}"
+    status = "" if summary["kind"] == "all" else f"{summary['status']}, "
+    t = f"report: {what}, {status}{d['model']} ({summary['tier']}), Megler {summary['megler']['version']}"
     return t.replace("@", "(at)")[:250]
 
 

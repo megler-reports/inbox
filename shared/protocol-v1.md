@@ -96,7 +96,7 @@ A JSON object with exactly these members (no others: an unknown member is reject
 | `app.version_code` | integer or null | >= 0 | the APK |
 | `graphics` | string or null | `ANGLE` or `Mesa` | the app's Graphics setting |
 | `flags` | array | <= 32 different strings `[a-z0-9][a-z0-9._=:+-]*`, <= 80 each | the app's flags that were on |
-| `status` | string | `works` `caveats` `partial` `broken` `external` | what the user chose |
+| `status` | string | `works` `caveats` `partial` `broken` `external`; `none` in a report of kind `all` | what the user chose for the app (a report of all logs asks none: one status for every app would say nothing) |
 | `comment` | string or null | <= 1000 characters; line ends and tabs allowed, no other control characters; scrubbed (section 8) | what the user wrote |
 | `files` | array | every other file of the ZIP exactly once: `{"name", "size", "sha256"}` (the bytes as zipped, i.e. scrubbed) | section 7 |
 | `device_key` | object | section 5 | |

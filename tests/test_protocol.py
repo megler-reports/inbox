@@ -146,6 +146,7 @@ class ReportJson(unittest.TestCase):
             "flags": lambda s: s.update(flags=["Bad Flag"]),
             "flags twice": lambda s: s.update(flags=["a", "a"]),
             "status untested": lambda s: s.update(status="untested"),
+            "status none for one app": lambda s: s.update(status="none"),
             "comment long": lambda s: s.update(comment="x" * 1001),
             "comment control": lambda s: s.update(comment="a\x00b"),
             "key kind": lambda s: s["device_key"].update(kind="hello"),
@@ -173,6 +174,10 @@ class ReportJson(unittest.TestCase):
         r = h.Report(mutate=lambda s: s.update(kind="all", app=["com.example.notes", "com.example.chat"]))
         summ.check_report(r.s, r.header)
         self.assertEqual(r.header["kind"], "all")
+
+    def test_all_kind_asks_no_status(self):
+        r = h.Report(mutate=lambda s: s.update(kind="all", app=["com.example.notes"], status="none"))
+        summ.check_report(r.s, r.header)
 
 
 class Parts(unittest.TestCase):
