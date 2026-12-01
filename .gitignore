@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+*.scrubbed
+# The project's real private key (tools/make-project-key.py): it goes into the LOG_PRIVATE_KEY secret, never into git.
+megler-project-key.private.pem
+*.private.pem
+!shared/fixtures/TEST-ONLY-*.private.pem

@@ -1,0 +1,499 @@
+{
+  "format": "megler-scrub-cases",
+  "version": 1,
+  "about": "Each case's 'in' is a log file's text, mostly one line (made-up values in the shapes of real Megler logs); scrubbing it as one file with scrub-rules.json must give 'out' exactly, and scrubbing 'out' again must give 'out'.",
+  "cases": [
+    {
+      "id": "megler-header",
+      "note": "Megler's first line stays whole (versions are not addresses)",
+      "in": "06:58:18.921 I shell: Megler for Windows 10 Mobile 0.1.0.844 (ARM, Windows.Mobile 10.0.15254.603), its package 0.1.844.1",
+      "out": "06:58:18.921 I shell: Megler for Windows 10 Mobile 0.1.0.844 (ARM, Windows.Mobile 10.0.15254.603), its package 0.1.844.1"
+    },
+    {
+      "id": "megler-device",
+      "note": "the device line stays (model and memory)",
+      "in": "06:58:19.015 I shell: phone: HP Elite x3 (HP Elite x3), 3.20 GB of memory, 2.18 GB of it free",
+      "out": "06:58:19.015 I shell: phone: HP Elite x3 (HP Elite x3), 3.20 GB of memory, 2.18 GB of it free"
+    },
+    {
+      "id": "megler-settings",
+      "note": "settings are key=value but not secrets",
+      "in": "06:58:19.015 I shell: settings: husk.renderCap=0 megler.androidSettings=installed megler.gles=angle megler.googlePlay=yes megler.googleServices=google megler.renderCap=1280 (the app's)",
+      "out": "06:58:19.015 I shell: settings: husk.renderCap=0 megler.androidSettings=installed megler.gles=angle megler.googlePlay=yes megler.googleServices=google megler.renderCap=1280 (the app's)"
+    },
+    {
+      "id": "megler-session",
+      "note": "'session: ...' is a Megler log tag, not a secret",
+      "in": "17:19:20.491 I shell: session: starting app.apk (com.example.chat, with 3 splits) at 624x950, 200 dpi, turned 0 degrees",
+      "out": "17:19:20.491 I shell: session: starting app.apk (com.example.chat, with 3 splits) at 624x950, 200 dpi, turned 0 degrees"
+    },
+    {
+      "id": "megler-w10m-paths",
+      "note": "W10M's app user DefApps and Public stay",
+      "in": "06:58:19.015 I shell: app package: this is app.example.game's own package; Android's files in C:\\Data\\Users\\DefApps\\AppData\\Local\\Publishers\\7p434m16tbgc6\\shared\\android\\0.1.0.844",
+      "out": "06:58:19.015 I shell: app package: this is app.example.game's own package; Android's files in C:\\Data\\Users\\DefApps\\AppData\\Local\\Publishers\\7p434m16tbgc6\\shared\\android\\0.1.0.844"
+    },
+    {
+      "id": "megler-public-pictures",
+      "note": "the public pictures folder stays",
+      "in": "06:58:19.171 I shell: storage: /sdcard/DCIM is C:\\Data\\Users\\Public\\Pictures\\Camera Roll, the camera's pictures: it answers, 99 entries",
+      "out": "06:58:19.171 I shell: storage: /sdcard/DCIM is C:\\Data\\Users\\Public\\Pictures\\Camera Roll, the camera's pictures: it answers, 99 entries"
+    },
+    {
+      "id": "megler-crash-offsets",
+      "note": "crash offsets stay (the worker checks them)",
+      "in": "07:02:11.402 E host: nothing handled this and Windows ends the process: exception 0xc0000005 at 1487c1e0 (libgallium_wgl.dll+0x37c1e0), lr 14a8848c sp 3d6fe860 (lr in libgallium_wgl.dll+0x58848c), thread 3208",
+      "out": "07:02:11.402 E host: nothing handled this and Windows ends the process: exception 0xc0000005 at 1487c1e0 (libgallium_wgl.dll+0x37c1e0), lr 14a8848c sp 3d6fe860 (lr in libgallium_wgl.dll+0x58848c), thread 3208"
+    },
+    {
+      "id": "megler-stack",
+      "note": "a stack of offsets stays",
+      "in": "  on the stack: Megler.exe+0x4bd3a, libgame.so+0x33e8a54, libgame.so+0x33d4b5c, Megler.exe+0x29c00, megler-core.so+0x2dd595",
+      "out": "  on the stack: Megler.exe+0x4bd3a, libgame.so+0x33e8a54, libgame.so+0x33d4b5c, Megler.exe+0x29c00, megler-core.so+0x2dd595"
+    },
+    {
+      "id": "megler-ld-span",
+      "note": "the loader's addresses stay",
+      "in": "07:02:11.380 I ld: the pc 577f30a4 is libgame.so+0x28130a4, in the code its copies share (scope 0's copy, base 54FE0000, its span 54FE0000..58B10000)",
+      "out": "07:02:11.380 I ld: the pc 577f30a4 is libgame.so+0x28130a4, in the code its copies share (scope 0's copy, base 54FE0000, its span 54FE0000..58B10000)"
+    },
+    {
+      "id": "megler-timezone-battery",
+      "note": "time zone and battery stay",
+      "in": "06:58:20.209 I shell: phone: the time zone is Europe/Berlin",
+      "out": "06:58:20.209 I shell: phone: the time zone is Europe/Berlin"
+    },
+    {
+      "id": "megler-network",
+      "note": "the network kind stays",
+      "in": "06:58:20.300 I shell: network: the Internet over Wi-Fi, not metered",
+      "out": "06:58:20.300 I shell: network: the Internet over Wi-Fi, not metered"
+    },
+    {
+      "id": "megler-mcc",
+      "note": "a SIM's id goes, the operator's code stays",
+      "in": "06:58:20.547 I shell: phone: a SIM, 0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0 (26201), network type 13",
+      "out": "06:58:20.547 I shell: phone: a SIM, [removed:sim] (26201), network type 13"
+    },
+    {
+      "id": "megler-sim-phone-tag",
+      "note": "the same as the core's 'phone:' line",
+      "in": "06:58:20.547 I phone: a SIM, 0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0 (26201), network type 0",
+      "out": "06:58:20.547 I phone: a SIM, [removed:sim] (26201), network type 0"
+    },
+    {
+      "id": "megler-desktop-user-path",
+      "note": "a desktop user's folder name goes",
+      "in": "06:58:19.015 I shell: LocalState: C:\\Users\\Marko Example\\AppData\\Local\\Packages\\Megler_7p434m16tbgc6\\LocalState",
+      "out": "06:58:19.015 I shell: LocalState: C:\\Users\\[removed:user]\\AppData\\Local\\Packages\\Megler_7p434m16tbgc6\\LocalState"
+    },
+    {
+      "id": "megler-volume",
+      "note": "a volume GUID goes, and so does the user's folder name",
+      "in": "06:58:19.015 I shell: storage: the install folder on C: (\\\\?\\Volume{e0a1b2c3-d4e5-4f60-8a7b-9c0d1e2f3a4b}), LocalState on C:, the shared folder on C: (C:\\Users\\Marko\\AppData\\Local\\Publishers\\7p434m16tbgc6\\shared); Windows on C:",
+      "out": "06:58:19.015 I shell: storage: the install folder on C: (\\\\?\\Volume{[removed:volume]}), LocalState on C:, the shared folder on C: (C:\\Users\\[removed:user]\\AppData\\Local\\Publishers\\7p434m16tbgc6\\shared); Windows on C:"
+    },
+    {
+      "id": "megler-bluetooth-name",
+      "note": "the name the owner gave the phone goes",
+      "in": "06:58:19.015 I shell: bluetooth: Windows has an LE central, the radio off, the phone named \"Anna's Lumia\"; paired with 0 LE device(s)",
+      "out": "06:58:19.015 I shell: bluetooth: Windows has an LE central, the radio off, the phone named \"[removed:device-name]\"; paired with 0 LE device(s)"
+    },
+    {
+      "id": "megler-wifi-join",
+      "note": "Megler's Wi-Fi join line: the SSID goes",
+      "in": "08:10:00.100 I shell: wifi: joining \"HomeNet 5G\": Windows says 0",
+      "out": "08:10:00.100 I shell: wifi: joining \"[removed:ssid]\": Windows says 0"
+    },
+    {
+      "id": "megler-wifi-none",
+      "note": "Megler's Wi-Fi not-heard line: the SSID goes",
+      "in": "08:10:05.100 I shell: wifi: no network \"Cafe Guest\" was heard to join",
+      "out": "08:10:05.100 I shell: wifi: no network \"[removed:ssid]\" was heard to join"
+    },
+    {
+      "id": "gms-stack",
+      "note": "GMS's frames carry @version@ that is no e-mail",
+      "in": "\tat aefe.run(:com.google.android.gms@264131009@26.41.31 (100300-1002748488):134)",
+      "out": "\tat aefe.run(:com.google.android.gms@264131009@26.41.31 (100300-1002748488):134)"
+    },
+    {
+      "id": "gms-stack-lib",
+      "note": "library@@version is no e-mail either",
+      "in": "\tat com.google.android.gms.ads.identifier.AdvertisingIdClient.zzb(com.google.android.gms:play-services-ads-identifier@@17.1.0:12)",
+      "out": "\tat com.google.android.gms.ads.identifier.AdvertisingIdClient.zzb(com.google.android.gms:play-services-ads-identifier@@17.1.0:12)"
+    },
+    {
+      "id": "gms-ellided",
+      "note": "GMS's own <ELLIDED:...> stays",
+      "in": "07:00:01.000 I I/Authzen: [SyncManager] Sync requested for event 0, account <ELLIDED:123456789>, and components 3, with reason 1",
+      "out": "07:00:01.000 I I/Authzen: [SyncManager] Sync requested for event 0, account <ELLIDED:123456789>, and components 3, with reason 1"
+    },
+    {
+      "id": "gms-redacted",
+      "note": "GMS's (REDACTED) lines and log tags with Auth/Token/Session in them stay",
+      "in": "07:00:02.000 I I/Auth: (REDACTED) [GetTokenResponse] Decryption key=%s success, service=%s",
+      "out": "07:00:02.000 I I/Auth: (REDACTED) [GetTokenResponse] Decryption key=%s success, service=%s"
+    },
+    {
+      "id": "gms-password-tag",
+      "note": "words in class names are not keys",
+      "in": "07:00:02.100 I I/Auth: [AuthManaged, PasswordComplexityHelperImpl] Updating password complexity components state.",
+      "out": "07:00:02.100 I I/Auth: [AuthManaged, PasswordComplexityHelperImpl] Updating password complexity components state."
+    },
+    {
+      "id": "firebase-session-tag",
+      "note": "a Firebase tag with Session in it stays",
+      "in": "07:00:03.000 I D/SessionLifecycleService: Client android.os.Messenger@4812f94 bound at 38257858. Clients: 1",
+      "out": "07:00:03.000 I D/SessionLifecycleService: Client android.os.Messenger@4812f94 bound at 38257858. Clients: 1"
+    },
+    {
+      "id": "gms-account-email",
+      "note": "an e-mail goes",
+      "in": "07:00:04.000 I I/AccountManager: added account jane.doe+tests@example.com of type com.google",
+      "out": "07:00:04.000 I I/AccountManager: added account [removed:email] of type com.google"
+    },
+    {
+      "id": "android-account-tostring",
+      "note": "Android's Account {name=..., type=...}: the e-mail goes, the type stays",
+      "in": "07:00:04.500 I D/Accounts: Account {name=jane.doe@example.com, type=com.google}",
+      "out": "07:00:04.500 I D/Accounts: Account {name=[removed:email], type=com.google}"
+    },
+    {
+      "id": "fcm-new-token",
+      "note": "a Firebase messaging token goes",
+      "in": "07:00:05.000 I D/FCM: onNewToken dQw4w9WgXcQ:APA91bFakeTokenValue0123456789abcdefABCDEF-_0123456789abcdefghijklmnopqrstuvwxyz",
+      "out": "07:00:05.000 I D/FCM: onNewToken [removed:token]"
+    },
+    {
+      "id": "fcm-current-token",
+      "note": "'Current token: ...' goes as a secret",
+      "in": "07:00:05.100 I D/firebase: Current token: dQw4w9WgXcQ:APA91bFakeTokenValue0123456789abcdefABCDEF-_0123456789abcdefghijk",
+      "out": "07:00:05.100 I D/firebase: Current token: [removed:secret]"
+    },
+    {
+      "id": "android-id-kv",
+      "note": "android_id=... goes",
+      "in": "07:00:06.000 I D/GameSdk: android_id=3f2a9c4b7e1d0a65",
+      "out": "07:00:06.000 I D/GameSdk: android_id=[removed:android-id]"
+    },
+    {
+      "id": "sdk-id-bundle",
+      "note": "a bundle of ids: android id, distinct id and advertising id go, empty ones and subId stay",
+      "in": "07:00:06.100 I D/request mixchannel: subId=100;imei=;androidid=3f2a9c4b7e1d0a65;oaid=;distinctId=0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d;gaid=1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+      "out": "07:00:06.100 I D/request mixchannel: subId=100;imei=;androidid=[removed:android-id];oaid=;distinctId=[removed:device-id];gaid=[removed:ad-id]"
+    },
+    {
+      "id": "gaid-after-cjk",
+      "note": "GAID after non-ASCII text goes",
+      "in": "07:00:06.200 I D/MixSDK: 谷歌GAID:1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+      "out": "07:00:06.200 I D/MixSDK: 谷歌GAID:[removed:ad-id]"
+    },
+    {
+      "id": "gaid-zero",
+      "note": "the all-zero advertising id (limit ad tracking) stays",
+      "in": "07:00:06.300 I D/Ads: advertising_id=00000000-0000-0000-0000-000000000000",
+      "out": "07:00:06.300 I D/Ads: advertising_id=00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "id": "imei-kv",
+      "note": "an IMEI goes",
+      "in": "07:00:07.000 I D/DeviceInfo: imei=356938035643809, model=Lumia 950",
+      "out": "07:00:07.000 I D/DeviceInfo: imei=[removed:imei], model=Lumia 950"
+    },
+    {
+      "id": "serial-kv",
+      "note": "a serial number goes, 'unknown' stays",
+      "in": "07:00:07.100 I D/DeviceInfo: serial=R58M12345XY Build.SERIAL: unknown",
+      "out": "07:00:07.100 I D/DeviceInfo: serial=[removed:serial] Build.SERIAL: unknown"
+    },
+    {
+      "id": "imsi-iccid",
+      "note": "SIM ids go",
+      "in": "07:00:07.200 I D/Telephony: imsi=250991234567890 iccid=8970199123456789012",
+      "out": "07:00:07.200 I D/Telephony: imsi=[removed:sim] iccid=[removed:sim]"
+    },
+    {
+      "id": "system-id",
+      "note": "Windows' system id goes",
+      "in": "07:00:07.300 I shell: system id: q2Hk9fP3xL0aB7cD1eF5gH8jK2mN4pR6sT0uV3wX5yZ=",
+      "out": "07:00:07.300 I shell: system id: [removed:system-id]"
+    },
+    {
+      "id": "uid-android",
+      "note": "an Android uid stays",
+      "in": "07:00:08.000 I ActivityManager: Start proc 4242:com.example.chat/u0a123 for activity, uid=10123",
+      "out": "07:00:08.000 I ActivityManager: Start proc 4242:com.example.chat/u0a123 for activity, uid=10123"
+    },
+    {
+      "id": "uid-account",
+      "note": "a long uid goes",
+      "in": "07:00:08.100 I D/GameNet: profile {\"uid\":123456789,\"level\":12}",
+      "out": "07:00:08.100 I D/GameNet: profile {\"uid\":[removed:account-id],\"level\":12}"
+    },
+    {
+      "id": "dava-logged-on",
+      "note": "DAVA's logged-on JSON: account id, nickname and token go; state and 'email' as a value stay",
+      "in": "06:59:04.000 I I/DAVA: 06:59:04 +4 [net] ConnectionManager::onLoggedOn message: {\"dbid\":512345678,\"externals\":[\"email\"],\"name\":\"TankFan2077\",\"security_msg\":\"no_phone\",\"state\":120034567,\"token2\":\"512345678:1234567890123456789:98765432109876543210987654321098\"}",
+      "out": "06:59:04.000 I I/DAVA: 06:59:04 +4 [net] ConnectionManager::onLoggedOn message: {\"dbid\":[removed:account-id],\"externals\":[\"email\"],\"name\":\"[removed:account]\",\"security_msg\":\"no_phone\",\"state\":120034567,\"token2\":\"[removed:secret]\"}"
+    },
+    {
+      "id": "dava-cut",
+      "note": "a line cut inside the token: the token still goes",
+      "in": "06:59:04.000 I I/DAVA: {\"dbid\":512345678,\"name\":\"TankFan2077\",\"token2\":\"512345678:1234567890123456789:9876543210987654",
+      "out": "06:59:04.000 I I/DAVA: {\"dbid\":[removed:account-id],\"name\":\"[removed:account]\",\"token2\":\"[removed:secret]"
+    },
+    {
+      "id": "dava-timezone-offset",
+      "note": "DAVA's '+4' is a time-zone offset, no phone number",
+      "in": "06:58:25.000 I I/DAVA: 06:58:25 +4 [engine] Network type:  WiFi",
+      "out": "06:58:25.000 I I/DAVA: 06:58:25 +4 [engine] Network type:  WiFi"
+    },
+    {
+      "id": "json-name-package",
+      "note": "a package-like name stays",
+      "in": "07:01:00.000 I D/Pkg: {\"name\":\"com.example.chat\",\"versionCode\":1170004}",
+      "out": "07:01:00.000 I D/Pkg: {\"name\":\"com.example.chat\",\"versionCode\":1170004}"
+    },
+    {
+      "id": "json-username",
+      "note": "username goes",
+      "in": "07:01:00.100 I D/Login: {\"username\":\"anna_k\",\"remember\":true}",
+      "out": "07:01:00.100 I D/Login: {\"username\":\"[removed:account]\",\"remember\":true}"
+    },
+    {
+      "id": "kv-login",
+      "note": "login= goes, a bare name= stays",
+      "in": "07:01:00.200 I D/Login: login=anna_k name=MainActivity",
+      "out": "07:01:00.200 I D/Login: login=[removed:account] name=MainActivity"
+    },
+    {
+      "id": "json-trivial",
+      "note": "a boolean under a secret key stays",
+      "in": "07:01:00.300 I D/Cfg: {\"authenticated\":true,\"session_count\":5}",
+      "out": "07:01:00.300 I D/Cfg: {\"authenticated\":true,\"session_count\":5}"
+    },
+    {
+      "id": "access-token-kv",
+      "note": "access_token=... goes as a secret",
+      "in": "07:02:00.000 I D/OkHttp: --> GET https://api.example.com/v1/me?access_token=ya29.a0AfH6SMBFakeFakeFake0123456789&lang=en",
+      "out": "07:02:00.000 I D/OkHttp: --> GET https://api.example.com/v1/me?access_token=[removed:secret]&lang=en"
+    },
+    {
+      "id": "ya29-bare",
+      "note": "a bare Google access token goes",
+      "in": "07:02:00.100 I D/Auth: got ya29.a0AfH6SMBFakeFakeFake0123456789 for the scope",
+      "out": "07:02:00.100 I D/Auth: got [removed:token] for the scope"
+    },
+    {
+      "id": "refresh-token-bare",
+      "note": "a bare Google refresh token goes",
+      "in": "07:02:00.150 I D/Auth: rt 1//0gFakeRefreshToken0123456789-abcdefghij",
+      "out": "07:02:00.150 I D/Auth: rt [removed:token]"
+    },
+    {
+      "id": "aiza",
+      "note": "a Google API key goes",
+      "in": "07:02:00.200 I I/FirebaseApp: api key AIzaSyA0123456789abcdefghijklmnopqrstuv",
+      "out": "07:02:00.200 I I/FirebaseApp: api key [removed:token]"
+    },
+    {
+      "id": "jwt-bearer",
+      "note": "a JWT after Bearer goes",
+      "in": "07:02:00.300 I D/OkHttp: Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJlLWZha2U",
+      "out": "07:02:00.300 I D/OkHttp: Authorization: Bearer [removed:token]"
+    },
+    {
+      "id": "bearer-opaque",
+      "note": "an opaque bearer token goes",
+      "in": "07:02:00.400 I D/OkHttp: Authorization: Bearer 0123456789abcdefFAKE",
+      "out": "07:02:00.400 I D/OkHttp: Authorization: Bearer [removed:token]"
+    },
+    {
+      "id": "cookie-header",
+      "note": "a Cookie header goes to the line's end",
+      "in": "07:02:00.500 I D/OkHttp: Cookie: sid=abc123def456; theme=dark",
+      "out": "07:02:00.500 I D/OkHttp: Cookie: [removed:secret]"
+    },
+    {
+      "id": "password-colon",
+      "note": "password: ... goes",
+      "in": "07:02:00.600 I D/Debug: password: hunter2!",
+      "out": "07:02:00.600 I D/Debug: password: [removed:secret]"
+    },
+    {
+      "id": "session-id-json",
+      "note": "a session id in JSON goes",
+      "in": "07:02:00.700 I D/Api: {\"session_id\":\"9f8e7d6c5b4a39281706f5e4d3c2b1a0\",\"ok\":true}",
+      "out": "07:02:00.700 I D/Api: {\"session_id\":\"[removed:secret]\",\"ok\":true}"
+    },
+    {
+      "id": "github-token",
+      "note": "a GitHub token goes",
+      "in": "07:02:00.800 I shell: report: token ghp_FAKEfake0123456789FAKEfake0123456789 refused",
+      "out": "07:02:00.800 I shell: report: token [removed:token] refused"
+    },
+    {
+      "id": "ipv4-public-private",
+      "note": "a public address goes, a private one stays",
+      "in": "07:03:00.000 I D/Netlog: connected to 93.184.216.34:443 from 10.0.0.5",
+      "out": "07:03:00.000 I D/Netlog: connected to [removed:ip]:443 from 10.0.0.5"
+    },
+    {
+      "id": "ipv4-two",
+      "note": "two addresses next to each other both go",
+      "in": "07:03:00.100 I D/Dns: servers 8.8.8.8,1.1.1.1 local 192.168.1.10",
+      "out": "07:03:00.100 I D/Dns: servers [removed:ip],[removed:ip] local 192.168.1.10"
+    },
+    {
+      "id": "ipv4-version-like",
+      "note": "a version of five parts stays; one of four small numbers looks like an address and goes (known)",
+      "in": "07:03:00.200 I D/App: versionName=2.24.18.80 lib 1.2.3.4.5",
+      "out": "07:03:00.200 I D/App: versionName=[removed:ip] lib 1.2.3.4.5"
+    },
+    {
+      "id": "ipv6",
+      "note": "a global IPv6 address goes, link-local and NAT64 stay",
+      "in": "07:03:00.300 I I/chromium: resolved 2a00:1450:4001:82b::200e via fe80::1c2b:3aff:fe4d:5e6f, nat64 64:ff9b::808:808",
+      "out": "07:03:00.300 I I/chromium: resolved [removed:ip] via fe80::1c2b:3aff:fe4d:5e6f, nat64 64:ff9b::808:808"
+    },
+    {
+      "id": "wifi-info",
+      "note": "SSID and BSSID go; Android's placeholder MAC and a private address stay",
+      "in": "07:03:00.400 I D/WifiInfo: SSID: \"HomeNet\", BSSID: 3c:84:6a:12:34:56, MAC: 02:00:00:00:00:00, IP: 192.168.1.23",
+      "out": "07:03:00.400 I D/WifiInfo: SSID: [removed:ssid], BSSID: [removed:mac], MAC: 02:00:00:00:00:00, IP: 192.168.1.23"
+    },
+    {
+      "id": "wifi-unknown",
+      "note": "Android's <unknown ssid> stays",
+      "in": "07:03:00.500 I D/WifiInfo: SSID: <unknown ssid>, Supplicant state: COMPLETED",
+      "out": "07:03:00.500 I D/WifiInfo: SSID: <unknown ssid>, Supplicant state: COMPLETED"
+    },
+    {
+      "id": "fingerprint",
+      "note": "a certificate fingerprint is longer than a MAC and stays",
+      "in": "07:03:00.600 I D/Ssl: sha1 AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01",
+      "out": "07:03:00.600 I D/Ssl: sha1 AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01"
+    },
+    {
+      "id": "mac-dashes",
+      "note": "a MAC with dashes goes",
+      "in": "07:03:00.700 I D/Bt: device 3C-84-6A-12-34-56 bonded",
+      "out": "07:03:00.700 I D/Bt: device [removed:mac] bonded"
+    },
+    {
+      "id": "phone-kv",
+      "note": "phone=+... goes",
+      "in": "07:04:00.000 I D/Chat: phone=+491701234567 verified",
+      "out": "07:04:00.000 I D/Chat: phone=[removed:phone] verified"
+    },
+    {
+      "id": "phone-intl",
+      "note": "an international number in text goes",
+      "in": "07:04:00.100 I D/Chat: code sent to +7 916 123-45-67 by SMS",
+      "out": "07:04:00.100 I D/Chat: code sent to [removed:phone] by SMS"
+    },
+    {
+      "id": "phone-us",
+      "note": "a US number with brackets goes",
+      "in": "07:04:00.200 I D/Chat: call +1 (555) 123-4567 now",
+      "out": "07:04:00.200 I D/Chat: call [removed:phone] now"
+    },
+    {
+      "id": "plus-offset",
+      "note": "+0x offsets and short +numbers stay",
+      "in": "07:04:00.300 I D/Lib: at libfoo.so+0x1234567 retry +12",
+      "out": "07:04:00.300 I D/Lib: at libfoo.so+0x1234567 retry +12"
+    },
+    {
+      "id": "json-escaped-path",
+      "note": "a user's folder in a JSON-escaped path goes",
+      "in": "07:05:00.000 I D/Cfg: {\"dir\":\"C:\\\\Users\\\\Marko\\\\Documents\"}",
+      "out": "07:05:00.000 I D/Cfg: {\"dir\":\"C:\\\\Users\\\\[removed:user]\\\\Documents\"}"
+    },
+    {
+      "id": "slash-path",
+      "note": "a user's folder in a forward-slash path goes",
+      "in": "07:05:00.100 I D/Cfg: home C:/Users/Marko/AppData/Roaming",
+      "out": "07:05:00.100 I D/Cfg: home C:/Users/[removed:user]/AppData/Roaming"
+    },
+    {
+      "id": "wsl-path",
+      "note": "a user's folder in a WSL path goes",
+      "in": "07:05:00.200 I D/Cfg: /mnt/c/Users/Marko/megler",
+      "out": "07:05:00.200 I D/Cfg: /mnt/c/Users/[removed:user]/megler"
+    },
+    {
+      "id": "android-paths",
+      "note": "Android's own paths stay",
+      "in": "07:05:00.300 E trace: 80341375 5988 open(/data/data/app.example.game/app_webview/Default/Session Storage/LOG, 0x241)",
+      "out": "07:05:00.300 E trace: 80341375 5988 open(/data/data/app.example.game/app_webview/Default/Session Storage/LOG, 0x241)"
+    },
+    {
+      "id": "location",
+      "note": "coordinates go",
+      "in": "07:06:00.000 I D/Geo: fix lat=52.52001, lon=13.40495 acc=12",
+      "out": "07:06:00.000 I D/Geo: fix lat=[removed:location], lon=[removed:location] acc=12"
+    },
+    {
+      "id": "asset-scale",
+      "note": "a picture file of a scale is no e-mail",
+      "in": "20:34:00.290 E E/GameEngine: Error during decompression of file Gfx/Lobby/backgrounds/key-art/winter_bg@2x.webp into WebP.",
+      "out": "20:34:00.290 E E/GameEngine: Error during decompression of file Gfx/Lobby/backgrounds/key-art/winter_bg@2x.webp into WebP."
+    },
+    {
+      "id": "asset-packed",
+      "note": "a packed texture's file name is no e-mail either",
+      "in": "20:34:00.291 E E/GameEngine: Failed to load ~res:/Gfx/Lobby/key-art/key-art_winter@2x0.packed.tex and icons@hd.atlas",
+      "out": "20:34:00.291 E E/GameEngine: Failed to load ~res:/Gfx/Lobby/key-art/key-art_winter@2x0.packed.tex and icons@hd.atlas"
+    },
+    {
+      "id": "echo-nickname",
+      "note": "the nickname taken from the JSON goes from the other lines too, not from inside a longer word",
+      "in": "06:59:04.000 I I/DAVA: {\"dbid\":512345678,\"name\":\"TankFan2077\"}\n06:59:05.000 I I/DAVA: [ui] welcome back, TankFan2077! (TankFan20770 is another player)",
+      "out": "06:59:04.000 I I/DAVA: {\"dbid\":[removed:account-id],\"name\":\"[removed:account]\"}\n06:59:05.000 I I/DAVA: [ui] welcome back, [removed:account]! (TankFan20770 is another player)"
+    },
+    {
+      "id": "echo-earlier-line",
+      "note": "an id seen in a later line goes from an earlier line too",
+      "in": "06:58:20.000 I I/AdSdk: collecting {mobileCarrier=0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0, tz=Europe/Berlin}\n06:58:20.547 I shell: phone: a SIM, 0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0 (26201), network type 13",
+      "out": "06:58:20.000 I I/AdSdk: collecting {mobileCarrier=[removed:sim], tz=Europe/Berlin}\n06:58:20.547 I shell: phone: a SIM, [removed:sim] (26201), network type 13"
+    },
+    {
+      "id": "echo-quoted-ssid",
+      "note": "an SSID removed with its quotes goes elsewhere without them",
+      "in": "07:03:00.400 I D/WifiInfo: SSID: \"HomeNet-5G\", rssi -60\n07:03:01.000 I D/Net: HomeNet-5G is metered: false",
+      "out": "07:03:00.400 I D/WifiInfo: SSID: [removed:ssid], rssi -60\n07:03:01.000 I D/Net: [removed:ssid] is metered: false"
+    },
+    {
+      "id": "echo-short",
+      "note": "values shorter than six bytes are not echoed",
+      "in": "07:01:00.200 I D/Login: login=anna\n07:01:00.300 I D/Ui: anna and joanna",
+      "out": "07:01:00.200 I D/Login: login=[removed:account]\n07:01:00.300 I D/Ui: anna and joanna"
+    },
+    {
+      "id": "already-removed",
+      "note": "values removed before stay as they are (scrubbing twice changes nothing)",
+      "in": "07:07:00.000 I D/Api: {\"token\":\"[removed:secret]\",\"name\":\"[removed:account]\"} access_token=[removed:secret] [removed:email]",
+      "out": "07:07:00.000 I D/Api: {\"token\":\"[removed:secret]\",\"name\":\"[removed:account]\"} access_token=[removed:secret] [removed:email]"
+    },
+    {
+      "id": "crlf",
+      "note": "a CR ending the line is kept",
+      "in": "07:08:00.000 I D/Login: login=anna_k\r",
+      "out": "07:08:00.000 I D/Login: login=[removed:account]\r"
+    },
+    {
+      "id": "non-ascii-name",
+      "note": "a non-ASCII user name in a path goes",
+      "in": "06:58:19.015 I shell: LocalState: C:\\Users\\Анна\\AppData\\Local\\Packages\\Megler_7p434m16tbgc6\\LocalState",
+      "out": "06:58:19.015 I shell: LocalState: C:\\Users\\[removed:user]\\AppData\\Local\\Packages\\Megler_7p434m16tbgc6\\LocalState"
+    },
+    {
+      "id": "non-ascii-json-name",
+      "note": "a non-ASCII nickname in JSON goes",
+      "in": "07:09:00.000 I D/Game: {\"nickname\":\"Танкист_77\",\"clan\":\"X\"}",
+      "out": "07:09:00.000 I D/Game: {\"nickname\":\"[removed:account]\",\"clan\":\"X\"}"
+    }
+  ]
+}
