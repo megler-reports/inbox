@@ -22,6 +22,7 @@ import json
 import os
 import re
 import sys
+import traceback
 
 from . import config, envelope, scrub, tpm
 from .backend import GitHub
@@ -143,5 +144,19 @@ def main(argv) -> int:
     return scrub.main(args.files)
 
 
+def guarded_main(argv) -> int:
+    """main, but a failure says only where it happened and the exception's type: an exception's message may quote
+    the data it choked on, and in Actions that must never be log content."""
+    try:
+        return main(argv)
+    except SystemExit:
+        raise
+    except BaseException as e:  # noqa: B902
+        frames = traceback.extract_tb(e.__traceback__)
+        where = " <- ".join(f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in reversed(frames[-6:]))
+        print(f"error: {type(e).__name__} at {where}", file=sys.stderr)
+        return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(guarded_main(sys.argv[1:]))

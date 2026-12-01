@@ -79,5 +79,23 @@ class Events(unittest.TestCase):
                       self.printed)
 
 
+class Failures(unittest.TestCase):
+    def test_a_failure_never_prints_its_message(self):
+        import worker.__main__ as m
+        real = m.main
+
+        def boom(argv):
+            int("pineapple-from-a-log", 16)
+        m.main = boom
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(m.guarded_main([]), 1)
+        finally:
+            m.main = real
+        self.assertIn("ValueError", err.getvalue())
+        self.assertNotIn("pineapple", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
