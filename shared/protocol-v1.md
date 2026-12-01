@@ -138,8 +138,9 @@ bytes for that report. Order for Megler: scrub the files, list them in `files`, 
   NCryptSignHash gives) or DER.
 - `attestation`: base64 of `u32 LE length || AttestationBuffer || u32 LE length || CertificateChainBuffer`, the two
   buffers of `KeyCredential.GetAttestationAsync()` when its Status is Success, unchanged.
-- `id_hash`: 64 lower-case hex, SHA-256 of the bytes of `SystemIdentification.GetSystemIdForPublisher().Id`. The id
-  itself never leaves the phone.
+- `id_hash`: 64 lower-case hex, SHA-256 of the ASCII salt `megler-reports/v1/system-id` followed by the bytes of
+  `SystemIdentification.GetSystemIdForPublisher().Id`. The salt keeps the hash from matching the bare id's hash used
+  anywhere else; the worker only compares hashes, so it needs no change. The id itself never leaves the phone.
 
 What the worker verifies of an attestation, offline (`worker/tpm.py`): the certificate chain's signatures up to a
 trusted root (`worker/trust/`: Microsoft's TPM root by certificate file or SHA-256 fingerprint), the certificates'
