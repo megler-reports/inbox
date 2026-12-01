@@ -52,6 +52,21 @@ class Tools(unittest.TestCase):
             self.assertEqual(doc["megler"], "9.9.9.9")
             self.assertTrue(maps.Index(doc).inside("Megler.exe", 0x2000, True))
 
+    def test_send_test_report_builds_a_quarantined_report(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("send_test_report", os.path.join(TOOLS, "send-test-report.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        title, body, parts, s = mod.build(h.PROJECT.public_key(), h.NOW)
+        mem = h.fresh_backend()
+        issue = mem.add_issue(title, body, "megler-reports-bot", h.NOW)
+        for p in parts:
+            mem.add_comment(issue.number, "megler-reports-bot", p)
+        self.assertEqual(h.worker(mem).handle_issue(issue.number).code, "quarantined")
+        p = run(os.path.join(TOOLS, "send-test-report.py"), "--public-key",
+                os.path.join(h.KEYS, "TEST-ONLY-project-key.public.pem"), "--dry-run", cwd=h.ROOT)
+        self.assertEqual(p.returncode, 0, p.stderr)
+
     def test_check_command_on_the_fixtures(self):
         args = ["-m", "worker", "check", os.path.join(h.FIX, "report-app"), "--key",
                 os.path.join(h.KEYS, "TEST-ONLY-project-key.private.pem"), "--trust", os.path.join(h.FIX, "trust"),
