@@ -4,13 +4,12 @@ report id and an outcome code -- never anything from the log or the comment."""
 from __future__ import annotations
 
 import datetime as dt
-import hashlib
 import json
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional
 
-from . import archive, canonical, config, devicekey, envelope, logcheck, maps, policy, publish, scrub, summary as summ, tpm
+from . import archive, config, devicekey, envelope, logcheck, maps, policy, publish, scrub, summary as summ, tpm
 from .backend import Backend, Conflict, Issue
 from .errors import Reject
 

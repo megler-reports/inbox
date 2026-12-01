@@ -7,7 +7,7 @@ import io
 import json
 import re
 import zipfile
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, Optional, Sequence, Tuple
 
 from . import canonical, config
 from .errors import Reject

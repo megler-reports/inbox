@@ -184,8 +184,7 @@ def check_summary(s: dict, report_id: str, issue_created: Optional[dt.datetime] 
     kind = k["kind"]
     if kind in ("hello-attested", "tpm") and "pub" not in k:
         raise Reject("schema", f"device_key: {kind} without pub")
-    if kind == "hello-attested" and "attestation" not in k:
-        pass  # allowed: quarantined (Windows gave no attestation)
+    # hello-attested without attestation is allowed: Windows gave none (TPM 1.2, no AIK yet); it is quarantined.
     if kind == "system-id" and "id_hash" not in k:
         raise Reject("schema", "device_key: system-id without id_hash")
     if kind != "system-id" and "id_hash" in k:

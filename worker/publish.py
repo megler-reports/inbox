@@ -7,7 +7,6 @@ show no picture; the comment is withheld while a report is quarantined."""
 from __future__ import annotations
 
 import json
-from typing import List, Optional
 
 from . import config
 
