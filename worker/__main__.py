@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import glob
+import hashlib
 import json
 import os
 import re
@@ -41,6 +42,14 @@ def _worker_from_env() -> Worker:
     return Worker(gh, key, run_url=run)
 
 
+def key_fingerprint(private_key) -> str:
+    """SHA-256 of the project public key's SPKI: what tools/make-project-key.py printed, so the owner can see the
+    secret holds the right key. Not secret."""
+    from cryptography.hazmat.primitives import serialization
+    der = private_key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    return hashlib.sha256(der).hexdigest()
+
+
 def cmd_event() -> int:
     name = os.environ.get("GITHUB_EVENT_NAME", "")
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
@@ -61,6 +70,7 @@ def cmd_event() -> int:
         w.handle_issue(issue["number"], last_part_event=bool(m and m.group(1) == m.group(2)))
         return 0
     if name in ("schedule", "workflow_dispatch"):
+        print("project key: " + key_fingerprint(w.private_key))
         errors = [o for o in w.sweep(config.SWEEP_MIN_AGE_S) if o.code == "error"]
         return 1 if errors else 0
     print(f"event {name}/{event.get('action')}: nothing to do")
