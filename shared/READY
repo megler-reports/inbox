@@ -6,3 +6,8 @@ Read protocol-v1.md first. Copy scrub-rules.json and scrub-cases.json; the C++ s
 reports with: python -m worker check <folder> --key shared/fixtures/keys/TEST-ONLY-project-key.private.pem
 --trust shared/fixtures/trust --maps shared/fixtures/maps   (from the root of this repository).
 Bot token at build time: MEGLER_REPORT_TOKEN, else the untracked file build/report-token.txt.
+
+Changed since first READY (148c22e), in 05c0916: scrub-rules.json has a top-level "protect" (Megler's header and
+"phone: ... of memory" lines are left whole by both passes), device-name is no longer echoed, and the ipv4 rule's
+context changed (not after '_' or '-', and a ".apk"-like suffix keeps a version); scrub-cases.json has 85 cases.
+Take the current files.
