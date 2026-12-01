@@ -34,6 +34,7 @@ PARTS_TIMEOUT_S = 15 * 60                    # an issue whose parts are not all 
 CREATED_FUTURE_S = 24 * 3600                 # summary.created may be this far after the issue (clocks)
 CREATED_PAST_S = 30 * 24 * 3600              # ... and this far before it (a report kept until sending)
 LAST_PART_RETRY_S = (2, 4, 8)                # waits for the API to list a just-posted last part
+SWEEP_MIN_AGE_S = 5 * 60                     # the sweep leaves younger issues to their own events
 ERROR_GIVE_UP_S = 6 * 3600                   # an issue the worker keeps failing on (not a rejection) goes after this
 
 # --- limits per UTC day, counted over stored reports ---

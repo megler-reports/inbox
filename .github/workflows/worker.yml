@@ -1,0 +1,82 @@
+# The worker: takes Megler's reports out of this repository's issues. See README.md and shared/protocol-v1.md.
+#
+# Every action is pinned to a full commit SHA (the tag it had then in the comment). The job's own GITHUB_TOKEN can
+# only read this repository; everything else is done with installation tokens of the worker app, one per repository
+# and only with the permission needed there. Nothing of a log is ever printed: one line per issue, an outcome code.
+name: worker
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: "7,22,37,52 * * * *"   # the sweep: lost events, parts that never came
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # One run per issue at a time; a newer event's run replaces a waiting one, so the last part's run always runs.
+  group: worker-${{ github.event.issue.number || 'sweep' }}
+  cancel-in-progress: false
+
+jobs:
+  work:
+    if: >-
+      github.repository == 'megler-reports/inbox' &&
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request == null)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the worker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cryptography (pinned by hash)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet --disable-pip-version-check --no-deps --only-binary :all: \
+            --require-hashes -r worker/requirements.txt
+
+      - name: Token for inbox (read and delete issues)
+        id: inbox
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.WORKER_APP_ID }}   # the numeric App ID; v3 also takes client-id (the Client ID)
+          private-key: ${{ secrets.WORKER_APP_KEY }}
+          owner: megler-reports
+          repositories: inbox
+          permission-issues: write
+          permission-administration: write
+
+      - name: Token for logs (store the report)
+        id: logs
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.WORKER_APP_ID }}   # the numeric App ID; v3 also takes client-id (the Client ID)
+          private-key: ${{ secrets.WORKER_APP_KEY }}
+          owner: megler-reports
+          repositories: logs
+          permission-contents: write
+
+      - name: Token for the site (publish the summary)
+        id: site
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.WORKER_APP_ID }}   # the numeric App ID; v3 also takes client-id (the Client ID)
+          private-key: ${{ secrets.WORKER_APP_KEY }}
+          owner: megler-reports
+          repositories: megler-reports.github.io
+          permission-issues: write
+
+      - name: Work
+        env:
+          LOG_PRIVATE_KEY: ${{ secrets.LOG_PRIVATE_KEY }}
+          INBOX_TOKEN: ${{ steps.inbox.outputs.token }}
+          LOGS_TOKEN: ${{ steps.logs.outputs.token }}
+          SITE_TOKEN: ${{ steps.site.outputs.token }}
+        run: .venv/bin/python -m worker event

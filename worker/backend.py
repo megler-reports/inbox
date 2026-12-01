@@ -126,6 +126,8 @@ class GitHub(Backend):
     def delete_issue(self, issue: Issue) -> None:
         q = "mutation($id: ID!) { deleteIssue(input: {issueId: $id}) { clientMutationId } }"
         j, _ = self._call("inbox", "POST", "/graphql", {"query": q, "variables": {"id": issue.node_id}})
+        if j.get("errors") and all(e.get("type") == "NOT_FOUND" for e in j["errors"]):
+            return  # deleted already (by a run racing this one)
         if j.get("errors"):
             can = None
             try:

@@ -61,14 +61,14 @@ def cmd_event() -> int:
         w.handle_issue(issue["number"], last_part_event=bool(m and m.group(1) == m.group(2)))
         return 0
     if name in ("schedule", "workflow_dispatch"):
-        errors = [o for o in w.sweep() if o.code == "error"]
+        errors = [o for o in w.sweep(config.SWEEP_MIN_AGE_S) if o.code == "error"]
         return 1 if errors else 0
     print(f"event {name}/{event.get('action')}: nothing to do")
     return 0
 
 
 def cmd_sweep() -> int:
-    errors = [o for o in _worker_from_env().sweep() if o.code == "error"]
+    errors = [o for o in _worker_from_env().sweep(config.SWEEP_MIN_AGE_S) if o.code == "error"]
     return 1 if errors else 0
 
 

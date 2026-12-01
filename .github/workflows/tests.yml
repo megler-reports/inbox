@@ -1,0 +1,25 @@
+# The worker's tests, on every push and pull request. No secrets: the tests use shared/fixtures' TEST keys only.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cryptography (pinned by hash)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet --disable-pip-version-check --no-deps --only-binary :all: \
+            --require-hashes -r worker/requirements.txt
+      - name: Run the tests
+        run: .venv/bin/python -m unittest discover -s tests -t . -v
