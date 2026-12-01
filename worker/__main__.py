@@ -50,13 +50,16 @@ def key_fingerprint(private_key) -> str:
     return hashlib.sha256(der).hexdigest()
 
 
-def cmd_event() -> int:
-    name = os.environ.get("GITHUB_EVENT_NAME", "")
-    with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
+def cmd_event(make_worker=None, environ=None) -> int:
+    environ = os.environ if environ is None else environ
+    name = environ.get("GITHUB_EVENT_NAME", "")
+    with open(environ["GITHUB_EVENT_PATH"], encoding="utf-8") as f:
         event = json.load(f)
-    w = _worker_from_env()
+    w = (make_worker or _worker_from_env)()
     if name == "issues" and event.get("action") == "opened":
         w.handle_issue(event["issue"]["number"])
+        # Issues whose parts never came go with the next report too, should the scheduled sweep be off.
+        w.sweep(config.PARTS_TIMEOUT_S)
         return 0
     if name == "issue_comment" and event.get("action") == "created":
         issue = event["issue"]
