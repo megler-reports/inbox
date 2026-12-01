@@ -176,7 +176,9 @@ file says the algorithm exactly (its `syntax` and `echo` members); in short:
    groups, before / value / after, and the value becomes `[removed:<kind>]` unless `only`, `keep` or `always_keep`
    says otherwise; matches left to right without overlap;
 2. then the **echo** pass over the whole file: a value removed in step 1 (of the listed kinds, 6 bytes or more) is
-   removed wherever else it appears, unless letters or digits touch it.
+   removed wherever else it appears, unless letters or digits touch it;
+3. a line `protect` matches (Megler's header line and its `phone: ... of memory` line) is left as it is by both
+   passes: the worker checks those against the summary, and they hold nothing personal.
 
 The regex subset is one Python `re` (with `re.ASCII`) and C++ `std::regex` (ECMAScript) read alike: no lookaround, no
 backreferences, no `\s \d \w`, no `.`, bounded counts only on ASCII classes, ASCII patterns. `scrub-cases.json` is the
