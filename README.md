@@ -34,6 +34,7 @@ The owner's setup, step by step: **[SETUP.md](SETUP.md)**. The wire format: **[s
 | `worker/trust/` | roots for Windows Hello's attestation chains (Microsoft's TPM root by fingerprint) |
 | `tools/make-project-key.py` | the owner makes the project's key pair with it, once, on his PC |
 | `tools/make-map-index.py` | a release's map index for `logs/maps/` from Megler's linker map |
+| `tools/send-test-report.py` | the owner sends one test report after setup, to see the whole way work |
 | `tools/make-fixtures.py` | remakes `shared/fixtures` |
 | `templates/logs/` | the first files of the `logs` repository |
 | `tests/` | `python -m unittest discover -s tests -t .` (or `python -m pytest`) |
