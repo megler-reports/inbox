@@ -3,8 +3,10 @@
   "version": 1,
   "replacement": "[removed:<kind>]",
   "always_keep": "\\[removed:[a-z0-9-]+\\]",
+  "protect": "^[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3} [A-Z] shell: (?:Megler for |phone: [^,]*, [0-9.]+ [A-Za-z]+ of memory)",
   "syntax": [
     "Each rule is applied in this order, to each line on its own (lines split at \\n; a \\r ending a line is set aside and put back).",
+    "A line in which protect finds a match (searched like a rule's pattern; it is anchored at the line's start) is left as it is, by the rules and by the echo pass: Megler's header and device lines, which the worker checks against the summary and which hold nothing personal.",
     "pattern has exactly three capture groups: 1 the context before (kept), 2 the value (removed), 3 the context after (kept). Other groups are (?:...).",
     "A match's value is replaced by [removed:<kind>] unless: only is set and the value does not match it whole; or the value matches keep whole; or it matches always_keep whole. A match left alone is still consumed.",
     "Matches are found left to right, without overlap, each search going on where the last match ended (Python re.sub with a function; C++ std::regex_iterator / regex_search with match_prev_avail).",
@@ -16,7 +18,7 @@
     "Then the echo pass, over the whole file once every line has been through the rules: see echo."
   ],
   "echo": {
-    "about": "A value a rule removed, of one of these kinds and at least min_bytes long in UTF-8 (after one pair of surrounding double quotes is taken off), is removed again wherever else it appears in the same file: an app may print the account name or a SIM's id where no rule sees it. Values are taken longest first (UTF-8 bytes), equal lengths in byte order; each value's occurrences in each line are found left to right, exactly (case and all), and replaced by [removed:<kind>], the search going on after the replacement; an occurrence with a character of boundary just before or just after it is left, and the search goes on from the character after its first. A value's kind is the kind of its first removal (lines from the top, in a line rule by rule, in a rule left to right). A value that matches always_keep whole is never taken.",
+    "about": "A value a rule removed, of one of these kinds and at least min_bytes long in UTF-8 (after one pair of surrounding double quotes is taken off), is removed again wherever else it appears in the same file: an app may print the account name or a SIM's id where no rule sees it. Values are taken longest first (UTF-8 bytes), equal lengths in byte order; each value's occurrences in each line are found left to right, exactly (case and all), and replaced by [removed:<kind>], the search going on after the replacement; an occurrence with a character of boundary just before or just after it is left, and the search goes on from the character after its first. A value's kind is the kind of its first removal (lines from the top, in a line rule by rule, in a rule left to right). A value that matches always_keep whole is never taken. device-name is not echoed: a phone's name is often its model, or a word such as Windows.",
     "kinds": [
       "account",
       "account-id",
@@ -31,7 +33,6 @@
       "email",
       "phone",
       "user",
-      "device-name",
       "ssid",
       "volume"
     ],
@@ -259,10 +260,10 @@
       "id": "ipv4",
       "kind": "ip",
       "icase": false,
-      "pattern": "(^|[^0-9A-Za-z.])([0-9]+(?:\\.[0-9]+){1,7})()",
+      "pattern": "(^|[^0-9A-Za-z._-])([0-9]+(?:\\.[0-9]+){1,7}(?:\\.[A-Za-z][A-Za-z0-9]{0,15})?)()",
       "only": "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}",
       "keep": "0\\.[0-9.]+|10\\.[0-9.]+|127\\.[0-9.]+|169\\.254\\.[0-9.]+|192\\.168\\.[0-9.]+|172\\.(?:1[6-9]|2[0-9]|3[01])\\.[0-9.]+|100\\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.[0-9.]+|192\\.0\\.[02]\\.[0-9]+|198\\.1[89]\\.[0-9.]+|198\\.51\\.100\\.[0-9]+|203\\.0\\.113\\.[0-9]+|22[4-9]\\.[0-9.]+|2[3-5][0-9]\\.[0-9.]+",
-      "note": "public IPv4 addresses (a whole dotted run of numbers that is exactly an address; private, loopback, link-local, CGNAT, documentation, multicast and reserved ranges stay, and so does 0.x, Megler's versions)"
+      "note": "public IPv4 addresses (a whole dotted run of numbers that is exactly an address, not after a letter, digit, '.', '_' or '-' and not before a '.word' such as .apk; private, loopback, link-local, CGNAT, documentation, multicast and reserved ranges stay, and so does 0.x, Megler's versions)"
     },
     {
       "id": "ipv6",

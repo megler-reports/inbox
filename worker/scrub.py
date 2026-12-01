@@ -36,6 +36,7 @@ class Scrubber:
         self.echo_kinds = frozenset(echo["kinds"])
         self.echo_min_bytes = int(echo["min_bytes"])
         self.echo_boundary = re.compile(echo["boundary"], re.ASCII)
+        self.protect = re.compile(doc["protect"], re.ASCII)
         self.rules: List[Rule] = []
         for r in doc["rules"]:
             flags = re.ASCII | (re.IGNORECASE if r.get("icase") else 0)
@@ -48,6 +49,8 @@ class Scrubber:
                 keep=re.compile(r["keep"], flags) if r.get("keep") else None))
 
     def _line(self, line: str, counts: Counter[str], learned: Dict[str, str]) -> str:
+        if self.protect.search(line):
+            return line
         for rule in self.rules:
             def replace(m: "re.Match[str]", rule: Rule = rule) -> str:
                 value = m.group(2)
@@ -65,6 +68,8 @@ class Scrubber:
         return line
 
     def _echo(self, line: str, values: List[Tuple[str, str]], counts: Counter[str]) -> str:
+        if self.protect.search(line):
+            return line
         for value, kind in values:
             if value not in line:
                 continue

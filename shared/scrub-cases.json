@@ -472,6 +472,24 @@
       "out": "07:01:00.200 I D/Login: login=[removed:account]\n07:01:00.300 I D/Ui: anna and joanna"
     },
     {
+      "id": "device-name-not-echoed",
+      "note": "the phone's name goes where it is the name, but the model stays everywhere else",
+      "in": "06:58:19.015 I shell: bluetooth: Windows has an LE central, the radio off, the phone named \"HP Elite x3\"; paired with 0 LE device(s)\n06:58:19.015 I shell: phone: HP Elite x3 (HP Elite x3), 3.20 GB of memory, 2.18 GB of it free\n06:58:19.015 I shell: camera: 2 cameras: 0 HP Elite x3 Back (back, turned 90)",
+      "out": "06:58:19.015 I shell: bluetooth: Windows has an LE central, the radio off, the phone named \"[removed:device-name]\"; paired with 0 LE device(s)\n06:58:19.015 I shell: phone: HP Elite x3 (HP Elite x3), 3.20 GB of memory, 2.18 GB of it free\n06:58:19.015 I shell: camera: 2 cameras: 0 HP Elite x3 Back (back, turned 90)"
+    },
+    {
+      "id": "protected-lines",
+      "note": "Megler's header and device lines stay whole even when a removed value is in them",
+      "in": "06:59:04.000 I I/Game: {\"nickname\":\"Windows\"}\n06:58:18.921 I shell: Megler for Windows 10 Mobile 0.1.0.844 (ARM, Windows.Mobile 10.0.15254.603)\n06:58:19.015 I shell: phone: Microsoft Corporation Lumia 950 (RM-1104_1234567), 2.86 GB of memory, 1.10 GB of it free\n06:59:05.000 I I/Game: hello Windows",
+      "out": "06:59:04.000 I I/Game: {\"nickname\":\"[removed:account]\"}\n06:58:18.921 I shell: Megler for Windows 10 Mobile 0.1.0.844 (ARM, Windows.Mobile 10.0.15254.603)\n06:58:19.015 I shell: phone: Microsoft Corporation Lumia 950 (RM-1104_1234567), 2.86 GB of memory, 1.10 GB of it free\n06:59:05.000 I I/Game: hello [removed:account]"
+    },
+    {
+      "id": "version-file",
+      "note": "a file named by a version of four small numbers keeps its version",
+      "in": "10:01:07.893 I shell: separate apps: install Store-mobile-1.93.0.2.apk and lib_2.24.18.80.so",
+      "out": "10:01:07.893 I shell: separate apps: install Store-mobile-1.93.0.2.apk and lib_2.24.18.80.so"
+    },
+    {
       "id": "already-removed",
       "note": "values removed before stay as they are (scrubbing twice changes nothing)",
       "in": "07:07:00.000 I D/Api: {\"token\":\"[removed:secret]\",\"name\":\"[removed:account]\"} access_token=[removed:secret] [removed:email]",
