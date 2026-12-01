@@ -1,0 +1,20 @@
+{
+  "format": "megler-map-index",
+  "version": 1,
+  "megler": "0.1.0.844",
+  "arch": "arm",
+  "modules": {
+    "Megler.exe": {
+      "from": "Megler_0.1.0.844.map",
+      "stamp": "6b0dd523",
+      "base": "0x400000",
+      "image_end": "0xc7c000",
+      "code": [
+        [
+          "0x1000",
+          "0x4fa3b8"
+        ]
+      ]
+    }
+  }
+}

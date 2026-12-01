@@ -1,0 +1,3 @@
+MeglerApp.com.example.notes.4d2a6c8e0b1f3a5c7e9d1b3f5a7_0.1.844.1_arm__7p434m16tbgc6
+Megler 0.1.0.844, ARM, Windows.Mobile 10.0.15254.603
+the app: com.example.notes, Example Notes

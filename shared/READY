@@ -1,0 +1,8 @@
+shared/ is complete for the Megler side (2026-12-01).
+
+Read protocol-v1.md first. Copy scrub-rules.json and scrub-cases.json; the C++ scrubber must give every case's
+"out" for its "in" (and "out" again for "out"). Encrypt to fixtures/keys/TEST-ONLY-project-key.public.bcrypt.b64
+(BCRYPT_RSAPUBLIC_BLOB) while testing; check AES-GCM against fixtures/report-*/known-answers.json; check whole
+reports with: python -m worker check <folder> --key shared/fixtures/keys/TEST-ONLY-project-key.private.pem
+--trust shared/fixtures/trust --maps shared/fixtures/maps   (from the root of this repository).
+Bot token at build time: MEGLER_REPORT_TOKEN, else the untracked file build/report-token.txt.

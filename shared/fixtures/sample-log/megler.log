@@ -1,0 +1,44 @@
+10:00:00.100 I shell: the UI thread is 1396
+10:00:00.100 I shell: Megler for Windows 10 Mobile 0.1.0.844 (ARM, Windows.Mobile 10.0.15254.603), its package 0.1.844.1
+10:00:00.101 I shell: logs: mirrored to C:\Data\Users\DefApps\AppData\Local\Publishers\7p434m16tbgc6\shared\logs\MeglerApp.com.example.notes.4d2a6c8e0b1f3a5c7e9d1b3f5a7, for Save All Logs
+10:00:00.101 I shell: memory: Windows changes the app's limit from 2.00 GB to 2.00 GB; 2.00 GB limit, 11.0 MB in use
+10:00:00.180 I shell: app: launched (previous state 0)
+10:00:00.180 I shell: start: looking for a diagnosis asked for over USB
+10:00:00.195 I shell: start: reading the settings
+10:00:00.195 I shell: app package: this is com.example.notes's own package; Android's files in C:\Data\Users\DefApps\AppData\Local\Publishers\7p434m16tbgc6\shared\android\0.1.0.844
+10:00:00.195 I shell: settings: megler.gles=angle megler.googlePlay=yes megler.googleServices=google megler.renderCap=0
+10:00:00.195 I shell: start: starting the core
+10:00:00.195 I shell: LocalState: C:\Data\Users\DefApps\AppData\Local\Packages\MeglerApp.com.example.notes.4d2a6c8e0b1f3a5c7e9d1b3f5a7_7p434m16tbgc6\LocalState
+10:00:00.195 I shell: storage: the install folder on C:, LocalState on C:, the shared folder on C: (C:\Data\Users\DefApps\AppData\Local\Publishers\7p434m16tbgc6\shared); Windows on C:
+10:00:00.195 I shell: memory: 2.00 GB limit, 11.7 MB in use
+10:00:00.195 I shell: phone: HP Elite x3 (HP Elite x3), 3.20 GB of memory, 2.18 GB of it free
+10:00:00.195 I shell: disk: LocalState's 10.8 GB free of 55.4 GB
+10:00:00.195 I shell: ANGLE: In the package
+10:00:00.211 I megler core on win32-arm
+10:00:00.211 I shell: core 0.1: ready to run Android code
+10:00:00.211 I phone: the language and region are en-GB
+10:00:00.226 I shell: library: 1 APKs in LocalState\apks, 0 to read
+10:00:00.351 I shell: start: the window is shown, 0.3 s after the launch (0.4 s after the process began)
+10:00:00.383 I shell: app: visible
+10:00:00.604 I shell: app package: opening com.example.notes
+10:00:00.604 I shell: ui: showing Example Notes
+10:00:01.236 I shell: player: panel 411x731 DIPs at scale 3.50 (1440x2560 pixels, 494 dpi), render cap 0 -> surface 1440x2560, density 560, turned 0 degrees
+10:00:01.299 I phone: the time zone is Europe/London
+10:00:01.299 I shell: phone: the battery is at 64 %, not charging
+10:00:01.727 I phone: a SIM, [removed:sim] (23415), network type 13
+10:00:01.727 I shell: phone: a SIM, [removed:sim] (23415), network type 13
+10:00:01.890 I shell: bluetooth: Windows has an LE central, the radio off, the phone named "[removed:device-name]"; paired with 0 LE device(s)
+10:00:02.010 I shell: session: starting app.apk (com.example.notes) at 1440x2560, 560 dpi, turned 0 degrees
+10:00:02.011 I shell: session: graphics: ANGLE
+10:00:02.012 I shell: session: Google Play services: Google's own
+10:00:02.300 I shell: gfx: Direct2D 1.1 or later, DirectWrite 2 or later; canvases draw on the graphics processor (Qualcomm Adreno 530, Direct3D feature level 11_1)
+10:00:02.450 I shell: session: running
+10:00:03.100 I I/Notes: sync account [removed:email] signed in
+10:00:03.120 I D/Notes: device_id=[removed:device-id] android_id=[removed:android-id]
+10:00:03.400 I D/OkHttp: --> GET https://api.example.com/v1/notes?access_token=[removed:secret]&page=1
+10:00:03.700 I D/OkHttp: <-- 200 OK https://api.example.com/v1/notes (300ms)
+10:00:04.900 W W/Notes: render thread slow: 41 ms
+10:00:05.012 E host: nothing handled this and Windows ends the process: exception 0xc0000005 at 00401dbe (Megler.exe+0x1dbe), lr 0044bd3a sp 3d6fe860 (lr in Megler.exe+0x4bd3a), thread 3208
+10:00:05.012 E host:   in Megler.exe+0x1dbe, called from Megler.exe+0x4bd3a
+  on the stack: Megler.exe+0x4bd3a, libnotes.so+0x1f2a4, libc++_shared.so+0xd3f1c, Megler.exe+0x700000
+10:00:05.013 I shell: app: suspending

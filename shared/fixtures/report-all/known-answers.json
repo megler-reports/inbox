@@ -1,0 +1,12 @@
+{
+  "about": "AES-GCM is deterministic for a given key and nonce: with these, Megler's BCrypt must give this ciphertext||tag for plaintext.zip. RSA-OAEP is not (random padding): check it by having the worker decrypt what Megler makes (python -m worker check). TEST values only.",
+  "aes_key_hex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "nonce_hex": "c8c9cacbcccdcecfd0d1d2d3",
+  "plaintext_sha256": "bc4d45a00d1a605ca4c851cb67816c81d47bccf8c206abc1245972fcd3bda0e8",
+  "gcm_ciphertext_and_tag_sha256": "35649d78b1ab4224357debd0940dc27b58392dc39eed995ea8f1ef7b72e8b4fe",
+  "gcm_length": 94326,
+  "blob_sha256": "3edf475200670778aa70ee99aeb92d626a72d99a977da1deaba7fb59cc77200d",
+  "blob_length": 94724,
+  "signed_bytes_sha256": "67cc7328e990604f519afee8403ee60028ac1149153f9e59f2d6c3bacfaada28",
+  "sig_b64": null
+}
