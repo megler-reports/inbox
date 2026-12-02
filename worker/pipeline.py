@@ -173,6 +173,10 @@ class Worker:
         body = publish.body(kept, header, verdict, folder, len(clean), sum(len(d) for _, d in clean),
                             findings.unverified)
         labels = [config.SITE_LABEL] + ([config.SITE_LABEL_QUARANTINE] if quarantined else [])
+        # A report of one app whose device key Windows attested goes into the table at once (the owner's choice,
+        # 2026-12-02); the owner can still label it rejected. Quarantined reports and reports of all logs wait.
+        if not quarantined and kept.get("kind") == "app":
+            labels.append(config.SITE_LABEL_APPROVED)
         url = self.backend.create_site_issue(title, body, labels)
         self._mark_published(report_id, folder, url)
         self._delete(issue)

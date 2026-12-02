@@ -9,6 +9,7 @@ SITE_REPO = "megler-reports.github.io"
 BOT_LOGIN = "megler-reports-bot"          # the only account whose issues and comments in inbox count
 LOGS_BRANCH = "main"
 SITE_LABEL = "report"                       # every published report
+SITE_LABEL_APPROVED = "approved"            # a report of one app with a key Windows attested: the site's approve job adds its run
 SITE_LABEL_QUARANTINE = "quarantine"        # a report whose device key is not attested
 
 # --- PROTOCOL: what Megler sends (protocol-v1.md) ---

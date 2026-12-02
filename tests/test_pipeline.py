@@ -45,7 +45,7 @@ class Pipeline(unittest.TestCase):
         rate = json.loads(self.mem.logs[policy.rate_path(h.NOW.date())])
         self.assertEqual(rate["total"], 1)
         title, body, labels = self.mem.site[0]
-        self.assertEqual(labels, ["report"])
+        self.assertEqual(labels, ["report", "approved"])
         self.assertIn("com.example.notes", title)
         stored = json.loads(self.mem.logs[f"{folder}/summary.json"])
         self.assertNotIn("sig", stored)
