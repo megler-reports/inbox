@@ -20,6 +20,23 @@ def id_path(report_id: str) -> str:
     return f"ids/{report_id[:2]}/{report_id}"
 
 
+def run_path(run_key: str) -> str:
+    """The marker of a run already reported: the same logs (to their first lines' times) sent again under a new id."""
+    return f"runs/{run_key[:2]}/{run_key}"
+
+
+def run_key(kind: str, packages, texts) -> str:
+    """What makes two reports one run: the kind, the apps, and each log's name and first three lines (Megler's version,
+    the package and the start's time), scrubbed as stored. A later copy of the same log (grown since) is the same run."""
+    import hashlib
+    h = hashlib.sha256()
+    h.update((kind + "\n" + ",".join(sorted(packages)) + "\n").encode("utf-8"))
+    for name, text in sorted(texts):
+        h.update(name.encode("utf-8") + b"\n")
+        h.update("\n".join(text.splitlines()[:3]).encode("utf-8") + b"\n\x00")
+    return h.hexdigest()
+
+
 def rate_path(day: dt.date) -> str:
     return f"state/rate/{day.isoformat()}.json"
 

@@ -166,9 +166,15 @@ class Pipeline(unittest.TestCase):
         self.assertIn(outcome.issue, self.mem.deleted)
         self.assertEqual(len(self.mem.site), 1)
 
+    def test_the_same_run_again_is_a_duplicate(self):
+        self.assertEqual(self.run_report(h.Report(report_id="a" * 32)).code, "accepted")
+        self.assert_rejected_again(self.run_report(h.Report(report_id="b" * 32)), "duplicate")
+
     def test_rate_limit(self):
+        def other(i):  # a different run each time: package.txt's first line differs
+            return [(n, (f"run {i}\n".encode() + d) if n == "package.txt" else d) for n, d in h.sample_files()]
         for i in range(config.RATE_PER_IDENTITY):
-            self.assertEqual(self.run_report(h.Report(report_id=f"{i:032x}")).code, "accepted")
+            self.assertEqual(self.run_report(h.Report(report_id=f"{i:032x}", files=other(i))).code, "accepted")
         self.assertEqual(self.run_report(h.Report(report_id="f" * 32)).code, "rejected:rate-limit")
         self.assertEqual(len(self.mem.site), config.RATE_PER_IDENTITY)
         # the next UTC day counts again

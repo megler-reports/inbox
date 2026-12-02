@@ -219,6 +219,7 @@ answer. The worker, in this order:
 | the parts (wait up to 15 minutes) | `parts-format`, `parts-conflict`, `parts-missing` |
 | SHA-256 of the blob | `ct-hash` |
 | replay, the day's cap | `replay`, `global-limit` (300 a day) |
+| the same run again (each log's name and first three lines, scrubbed, already stored under another id) | `duplicate` |
 | decryption | `envelope`, `decrypt` |
 | the ZIP and `report.json` (sections 4, 7) | `zip`, `report-json`, `manifest` (files vs `files`), `schema`, `header-mismatch` |
 | the device key's signature | `key`, `signature` |

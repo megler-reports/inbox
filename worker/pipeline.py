@@ -139,6 +139,10 @@ class Worker:
             c2, counts = self.scrubber.scrub(comment)
             rescrubbed += sum(counts.values())
             s = dict(s, comment=c2)
+        run = policy.run_key(s["kind"], packages, [(n, t.decode("utf-8")) for n, t in clean])
+        earlier = self.backend.logs_read(policy.run_path(run), head)
+        if earlier is not None:
+            raise Reject("duplicate", "the same run was reported before as " + json.loads(earlier).get("report_id", "?"))
         # What is kept: the report as checked, its comment scrubbed again, its files list for the files scrubbed
         # again, and no signature (it was over what Megler sent; verdict.json says it verified).
         kept = {k: v for k, v in s.items() if k != "sig"}
@@ -167,7 +171,7 @@ class Worker:
             f"{folder}/summary.json": json.dumps(kept, indent=2, ensure_ascii=False).encode("utf-8") + b"\n",
             f"{folder}/verdict.json": json.dumps(verdict, indent=2).encode("utf-8") + b"\n",
         }
-        self._store(report_id, key.identity, folder, stored)
+        self._store(report_id, key.identity, folder, stored, run)
 
         title = publish.title(kept)
         body = publish.body(kept, header, verdict, folder, len(clean), sum(len(d) for _, d in clean),
@@ -193,18 +197,22 @@ class Worker:
             return None if ix is None else ix.inside(module, offset, code)
         return check
 
-    def _store(self, report_id: str, identity: str, folder: str, stored: Dict[str, bytes]) -> None:
+    def _store(self, report_id: str, identity: str, folder: str, stored: Dict[str, bytes], run: str = "") -> None:
         """One append-only commit: the report's files, its id marker, and the day's count. Optimistic: if the branch
         moved, read the id and the count again and retry."""
         for _ in range(RETRIES):
             head = self.backend.logs_head()
             if self.backend.logs_read(policy.id_path(report_id), head) is not None:
                 raise Reject("replay", "stored meanwhile by another run")
+            if run and self.backend.logs_read(policy.run_path(run), head) is not None:
+                raise Reject("duplicate", "the same run was stored meanwhile")
             day = self.now().date()
             rate = policy.load_json(self.backend.logs_read(policy.rate_path(day), head), {})
             policy.check_rate(rate, identity)
             files = dict(stored)
             files[policy.id_path(report_id)] = json.dumps({"path": folder, "published": None}).encode("utf-8") + b"\n"
+            if run:
+                files[policy.run_path(run)] = json.dumps({"report_id": report_id}).encode("utf-8") + b"\n"
             files[policy.rate_path(day)] = json.dumps(policy.count(rate, identity), indent=1, sort_keys=True).encode("utf-8") + b"\n"
             try:
                 self.backend.logs_commit(head, files, f"Report {report_id}")
